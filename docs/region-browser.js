@@ -77,8 +77,8 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
     const [left, bottom, right, top] = bounds;
     const dark = document.documentElement.dataset.theme === 'dark';
     const colors = dark
-      ? { water: '#202c28', border: '#99a996', active: '#64805b', inactive: '#354839', division: '#627759', land: '#394238', marker: '#ffad92', dot: '#c3d5b2', text: '#f5eedc', halo: '#202c28' }
-      : { water: '#e8eee7', border: '#faf8ef', active: '#a3b78c', inactive: '#ccd6c5', division: '#a8ba93', land: '#dce2d7', marker: '#af5039', dot: '#586f55', text: '#283929', halo: '#f5f4e9' };
+      ? { water: '#202c28', border: '#99a996', active: '#64805b', inactive: '#354839', division: '#627759', unavailable: '#474c45', land: '#394238', marker: '#ffad92', dot: '#c3d5b2', text: '#f5eedc', halo: '#202c28' }
+      : { water: '#e8eee7', border: '#faf8ef', active: '#a3b78c', inactive: '#ccd6c5', division: '#a8ba93', unavailable: '#bec2bb', land: '#dce2d7', marker: '#af5039', dot: '#586f55', text: '#283929', halo: '#f5f4e9' };
     const middle = (left + right) / 2;
     const pixels = Math.min((canvas.width - 36 * scale) / (right - left), (canvas.height - 28 * scale) / (top - bottom));
     const project = ([x, y]) => [canvas.width / 2 + (longitudeNear(x, middle) - middle) * pixels, canvas.height / 2 - (y - (top + bottom) / 2) * pixels];
@@ -128,7 +128,8 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
       paintShape(country.shape, color, target);
     }
     for (const shape of shapes.filter((item) => item.type === 'division')) {
-      paintShape(shape.shape, colors.division, shape);
+      if (shape.disabled) paintShape(shape.shape, colors.unavailable, null);
+      else paintShape(shape.shape, colors.division, shape);
     }
 
     for (const mark of markers) {
@@ -176,25 +177,24 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     }
   }
   const unplaced = sorted(regions.filter(({ place }) => !place));
+  const provincesWithRegions = new Set(regions.filter(({ place }) => place?.country === 'CHN').map(({ place }) => place.division));
   const dock = element('div', 'mode-dock');
   const drawer = element('dialog', 'mode-drawer');
   drawer.id = 'region-mode-drawer';
   drawer.setAttribute('aria-labelledby', 'region-mode-title');
+  const drawerContent = element('div', 'mode-drawer-content');
   const drawerHeader = element('header', 'mode-drawer-header');
   const drawerTitle = element('h2', '', '浏览方式');
   drawerTitle.id = 'region-mode-title';
-  drawerHeader.append(drawerTitle, button('关闭', 'mode-drawer-close', () => drawer.close()));
+  drawerHeader.append(drawerTitle, button('关闭', 'mode-drawer-close', closeDrawer));
   const modeNav = element('nav', 'mode-drawer-nav');
   modeNav.setAttribute('aria-label', '其他地区浏览方式');
   const mapMode = button('世界地图', 'mode-choice', () => selectMode('map'));
   const listMode = button('列表', 'mode-choice', () => selectMode('list'));
   modeNav.append(mapMode, listMode);
-  drawer.append(drawerHeader, modeNav);
-  const toggle = button('', 'mode-toggle', () => {
-    drawer.showModal();
-    toggle.setAttribute('aria-expanded', 'true');
-    (mode === 'map' ? mapMode : listMode).focus();
-  });
+  drawerContent.append(drawerHeader, modeNav);
+  drawer.append(drawerContent);
+  const toggle = button('', 'mode-toggle', openDrawer);
   const menuIcon = element('span', 'mode-icon', '☰');
   menuIcon.setAttribute('aria-hidden', 'true');
   toggle.append(menuIcon, element('span', '', '导航'));
@@ -202,11 +202,22 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   toggle.setAttribute('aria-haspopup', 'dialog');
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', drawer.id);
-  drawer.addEventListener('close', () => toggle.setAttribute('aria-expanded', 'false'));
+  drawer.addEventListener('close', () => {
+    if (drawer.open) return;
+    closing = false;
+    drawer.classList.remove('is-expanded', 'is-closing');
+    toggle.classList.remove('is-morphed');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus({ preventScroll: true });
+  });
+  drawer.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeDrawer();
+  });
   drawer.addEventListener('click', (event) => {
     if (event.target !== drawer) return;
     const bounds = drawer.getBoundingClientRect();
-    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) drawer.close();
+    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeDrawer();
   });
   dock.append(toggle);
   section.prepend(dock);
@@ -239,10 +250,69 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   let renderId = 0;
   let world;
   let repaintMap;
+  let drawerAnimation;
+  let closing = false;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const siteHeader = document.querySelector('.site-header');
+  const updateDock = () => dock.style.setProperty('--header-height', `${siteHeader.offsetHeight}px`);
+  new ResizeObserver(updateDock).observe(siteHeader);
+  updateDock();
   document.addEventListener('feizhu-theme-change', () => repaintMap?.());
 
+  function ballFrame() {
+    const { left, top, width, height } = toggle.getBoundingClientRect();
+    return {
+      transform: `translate(${left}px, ${top}px) scale(${width / drawer.offsetWidth}, ${height / drawer.offsetHeight})`,
+      borderRadius: '50%',
+      backgroundColor: getComputedStyle(toggle).backgroundColor,
+    };
+  }
+
+  function animateDrawer(frames, finish) {
+    drawerAnimation?.cancel();
+    drawerAnimation = undefined;
+    if (reducedMotion.matches || typeof drawer.animate !== 'function') {
+      finish();
+      return;
+    }
+    const animation = drawer.animate(frames, { duration: 250, easing: 'cubic-bezier(.2, .75, .3, 1)', fill: 'both' });
+    drawerAnimation = animation;
+    animation.onfinish = () => {
+      drawerAnimation = undefined;
+      finish();
+      animation.cancel();
+    };
+  }
+
+  function openDrawer() {
+    if (drawer.open) return;
+    closing = false;
+    drawer.classList.remove('is-closing');
+    const ballColor = getComputedStyle(toggle).backgroundColor;
+    drawer.showModal();
+    toggle.classList.add('is-morphed');
+    toggle.setAttribute('aria-expanded', 'true');
+    const end = { transform: 'none', borderRadius: '0px', backgroundColor: getComputedStyle(drawer).backgroundColor };
+    animateDrawer([{ ...ballFrame(), backgroundColor: ballColor }, end], () => {
+      drawer.classList.add('is-expanded');
+      (mode === 'map' ? mapMode : listMode).focus();
+    });
+  }
+
+  function closeDrawer() {
+    if (!drawer.open || closing) return;
+    closing = true;
+    const { transform, borderRadius, backgroundColor } = getComputedStyle(drawer);
+    drawer.classList.remove('is-expanded');
+    drawer.classList.add('is-closing');
+    animateDrawer([{ transform, borderRadius, backgroundColor }, ballFrame()], () => {
+      toggle.classList.remove('is-morphed');
+      drawer.close();
+    });
+  }
+
   function selectMode(next) {
-    drawer.close();
+    closeDrawer();
     if (next === mode) return;
     mode = next;
     showMode();
@@ -349,8 +419,11 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       bounds = mapBounds(current.shape ?? [], current.center);
       const mapCity = (city) => ({ ...city, type: 'city', country: country.id, city: city.id });
       if (current.type === 'country') {
-        shapes = sorted(data.divisions).map((item) => ({ ...item, type: 'division' }));
-        choices = [...shapes, ...sorted(cities.filter(({ division }) => !division)).map(mapCity)];
+        const isChina = country.id === 'CHN';
+        const divisions = isChina ? data.divisions.filter(({ name }) => domesticGroup(name)) : data.divisions;
+        shapes = sorted(divisions).map((item) => ({ ...item, type: 'division', disabled: isChina && !provincesWithRegions.has(item.id) }));
+        const directCities = isChina ? [] : sorted(cities.filter(({ division }) => !division)).map(mapCity);
+        choices = [...shapes, ...directCities];
         markers = choices.filter((item) => item.type === 'city');
       } else if (current.type === 'division') {
         choices = sorted(cities.filter(({ division }) => division === current.id)).map(mapCity);
@@ -376,8 +449,15 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     const label = element('label', 'atlas-select', labelText);
     const select = element('select');
     select.add(new Option('请选择', ''));
-    for (const [index, item] of choices.entries()) select.add(new Option(item.name, String(index)));
-    select.addEventListener('change', () => { if (select.value !== '') choose(choices[Number(select.value)]); });
+    for (const [index, item] of choices.entries()) {
+      const option = new Option(item.name, String(index));
+      option.disabled = item.disabled === true;
+      select.add(option);
+    }
+    select.addEventListener('change', () => {
+      const choice = choices[select.value];
+      if (choice && !choice.disabled) choose(choice);
+    });
     label.append(select);
     controls.prepend(label);
   }
@@ -387,9 +467,11 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     if (!world) return;
     const locations = new Map();
     const countries = new Map(world.map((country) => [country.id, country]));
-    const countryIds = [...new Set(regions.flatMap(({ place }) => place ? [place.country] : []))];
+    const countryIds = new Set(['CHN', ...regions.flatMap(({ place }) => place ? [place.country] : [])]);
+    let domesticDivisions = [];
     try {
-      for (const [country, data] of await Promise.all(countryIds.map(async (id) => [id, await loadCountry(id)]))) {
+      for (const [country, data] of await Promise.all(Array.from(countryIds, async (id) => [id, await loadCountry(id)]))) {
+        if (country === 'CHN') domesticDivisions = sorted(data.divisions);
         const cities = new Map(embeddedCities(data, regions, country).map((city) => [city.id, city]));
         const divisions = new Map(data.divisions.map((division) => [division.id, division.name]));
         for (const { place } of regions.filter((entry) => entry.place?.country === country)) {
@@ -400,7 +482,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
           const nation = countries.get(country);
           const name = zone ? `${city.name} · ${zone.name}` : city.name;
           locations.set(`${country}/${city.id}/${place.zone ?? ''}`, {
-            ...place, name, division: city.division, divisionName: division, cityName: city.name, zoneName: zone?.name,
+            ...place, name, division: city.division, cityName: city.name, zoneName: zone?.name,
             group: country === 'CHN' ? domesticGroup(division) : nation?.continent, countryName: nation?.name,
           });
         }
@@ -416,11 +498,19 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       return button(label, 'place-button', () => showPosts(place, true));
     }
 
-    function provinceEntries(places) {
+    function provinceEntries(divisions, places) {
       const entries = element('div', 'province-entries');
-      for (const province of groupPlaces(places, 'division')) {
+      for (const division of divisions) {
+        const province = places.filter((place) => place.division === division.id);
+        if (!province.length) {
+          const unavailable = element('button', 'province-disabled', division.name);
+          unavailable.type = 'button';
+          unavailable.disabled = true;
+          entries.append(unavailable);
+          continue;
+        }
         const panel = element('details', 'province-panel');
-        panel.append(element('summary', '', province[0].divisionName));
+        panel.append(element('summary', '', division.name));
         const cities = element('div', 'region-places city-entries');
         for (const city of groupPlaces(province, 'city')) {
           const [place] = city;
@@ -447,13 +537,14 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       for (const [code, name] of groups) {
         const places = [...locations.values()].filter((place) => place.group === code);
         const items = domestic
-          ? places.sort((a, b) => a.divisionName.localeCompare(b.divisionName, 'zh-CN') || a.cityName.localeCompare(b.cityName, 'zh-CN'))
+          ? places.sort((a, b) => a.cityName.localeCompare(b.cityName, 'zh-CN'))
           : sorted(places);
         const box = element('details', 'region-group');
         box.open = items.length > 0;
         box.append(element('summary', '', name));
-        if (domestic && items.length) {
-          box.append(provinceEntries(items));
+        if (domestic) {
+          const divisions = domesticDivisions.filter((division) => domesticGroup(division.name) === code);
+          box.append(provinceEntries(divisions, items));
         } else {
           const entries = element('div', 'region-places');
           for (const place of items) {

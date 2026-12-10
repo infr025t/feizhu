@@ -9,7 +9,7 @@
 - `docs/group.json` 保存群聊二维码的路径。添加图片后，将 `qr` 改为相对路径，例如 `./assets/qq-qr.png`。
 - 本地预览或编辑评价可通过配套的 `feizhu_ctrl` 仓库启动。管理端保存后，将改动的评价、地区数据和 `docs/assets/reviews/` 中的新图片一起提交并推送，GitHub Pages 会重新发布。
 
-「其他地区」的悬浮按钮会打开左侧导航，可从中选择世界地图或列表。地图从洲逐级进入国家、省级行政区和城市，可用地图左上角的按钮返回上一级。日本和新加坡从国家直接到城市。国内列表按大区、省级行政区和城市展开。地图城市使用内置资料，缺少的城市可在管理端填写位置后加入。底图和行政区来自 [Natural Earth 5.1.2](https://www.naturalearthdata.com/about/)，无需调用在线地图服务。`tools/build-map-data.py` 将 Natural Earth 的 `ne_50m_admin_0_countries.geojson`、`ne_10m_admin_1_states_provinces.geojson` 和 `ne_10m_populated_places.geojson` 文件转换为发布数据。
+「其他地区」的悬浮按钮会展开为左侧导航，可从中选择世界地图或列表。点击导航外会把导航缩回原位。地图从洲逐级进入国家、省级行政区和城市，可用地图左上角的按钮返回上一级。日本和新加坡从国家直接到城市。国内列表按大区、省级行政区和城市展开，暂未收录地区的省级行政区会标灰。地图城市使用内置资料，缺少的城市可在管理端填写位置后加入。底图和行政区来自 [Natural Earth 5.1.2](https://www.naturalearthdata.com/about/)，无需调用在线地图服务。`tools/build-map-data.py` 将 Natural Earth 的 `ne_50m_admin_0_countries.geojson`、`ne_10m_admin_1_states_provinces.geojson` 和 `ne_10m_populated_places.geojson` 文件转换为发布数据。
 
 列表中的地区帖子和所有帖子可以分别搜索。所有帖子的排序控件可在评分和发布时间之间切换，点击排序文字可切换正序和倒序。导航栏的日夜模式会保存在当前浏览器中。
 
