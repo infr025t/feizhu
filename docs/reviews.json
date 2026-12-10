@@ -92,5 +92,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/e57fad6a9e189f3500def84d673df75170279b4245fcfcd9b2356a8fc7a2b8bb.webp"
+  },
+  {
+    "id": "d3b4f17d-0b41-4130-bad6-26bed0dc65b2",
+    "createdAt": "2026-12-10T16:06:04.196Z",
+    "restaurant": "8号食堂称重自选餐",
+    "location": "8号食堂",
+    "body": "二楼要好吃一点，还有免费小甜水，人也相对更少，推荐去二楼吃。\n\n无功无过，而且胜在价格便宜，楼主差不多12块钱上下就能吃得不错了，不过我也看有些人吃到二三十块的。",
+    "rating": 7,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/dd21d4f13f29f279084678945a2a3928db233d20d1c67c148eb078d06fe8c5b0.webp"
   }
 ]
