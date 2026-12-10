@@ -61,47 +61,95 @@ function mapBounds(shape, center) {
   return [left, bottom, right, top];
 }
 
-function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
+function createMapRenderer(canvas, choose) {
   const context = canvas.getContext('2d');
-  const previous = canvas._mapObserver;
-  previous?.disconnect();
-  if (!context) return;
+  const continents = new Map(CONTINENTS.map((continent) => [continent.id, continent]));
+  const shapeCache = new WeakMap();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let hitAreas = [];
+  let camera;
+  let scene;
+  let animationFrame;
+  let strip;
+
+  function unwrappedPolygons(shape) {
+    if (shapeCache.has(shape)) return shapeCache.get(shape);
+    const polygons = shape.map((polygon) => {
+      const origin = polygon[0][0][0];
+      const rings = polygon.map((ring) => {
+        let previous = origin;
+        return ring.map(([longitude, latitude]) => {
+          previous = longitudeNear(longitude, previous);
+          return [previous, latitude];
+        });
+      });
+      let left = Infinity;
+      let right = -Infinity;
+      let bottom = Infinity;
+      let top = -Infinity;
+      for (const [x, y] of rings[0]) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        bottom = Math.min(bottom, y);
+        top = Math.max(top, y);
+      }
+      return { rings, left, right, bottom, top };
+    });
+    shapeCache.set(shape, polygons);
+    return polygons;
+  }
 
   function paint() {
+    if (!context || !camera || !scene) return;
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
+    const { world, shapes, markers, selected, active } = scene;
     const scale = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    const [left, bottom, right, top] = bounds;
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    const { longitude, latitude, horizontal, vertical, stretch } = camera;
     const dark = document.documentElement.dataset.theme === 'dark';
     const colors = dark
       ? { water: '#202c28', border: '#99a996', active: '#64805b', inactive: '#354839', division: '#627759', unavailable: '#474c45', land: '#394238', marker: '#ffad92', dot: '#c3d5b2', text: '#f5eedc', halo: '#202c28' }
       : { water: '#e8eee7', border: '#faf8ef', active: '#a3b78c', inactive: '#ccd6c5', division: '#a8ba93', unavailable: '#bec2bb', land: '#dce2d7', marker: '#af5039', dot: '#586f55', text: '#283929', halo: '#f5f4e9' };
-    const middle = (left + right) / 2;
-    const pixels = Math.min((canvas.width - 36 * scale) / (right - left), (canvas.height - 28 * scale) / (top - bottom));
-    const project = ([x, y]) => [canvas.width / 2 + (longitudeNear(x, middle) - middle) * pixels, canvas.height / 2 - (y - (top + bottom) / 2) * pixels];
-    const active = new Map(shapes.map(({ id, type }) => [id, type]));
+    const pixels = Math.min(Math.max(1, pixelWidth - 36 * scale) / horizontal, Math.max(1, pixelHeight - 28 * scale) / vertical);
+    const horizontalPixels = pixels + stretch * (pixelWidth / horizontal - pixels);
+    const xFor = (x) => pixelWidth / 2 + (x - longitude) * horizontalPixels;
+    const yFor = (y) => pixelHeight / 2 - (y - latitude) * pixels;
+    const halfWidth = Math.min(180, pixelWidth / (2 * horizontalPixels));
+    const halfHeight = pixelHeight / (2 * pixels);
+    const left = longitude - halfWidth;
+    const right = longitude + halfWidth;
+    strip = [xFor(left), xFor(right)];
     hitAreas = [];
     context.fillStyle = colors.water;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.lineJoin = 'round';
+    context.save();
+    context.beginPath();
+    context.rect(strip[0], 0, strip[1] - strip[0], pixelHeight);
+    context.clip();
 
     function pathFor(shape) {
-      const path = new Path2D();
-      for (const polygon of shape) {
-        for (const ring of polygon) {
-          const start = project(ring[0]);
-          path.moveTo(...start);
-          let prev = start;
-          for (const point of ring.slice(1)) {
-            const next = project(point);
-            if (Math.abs(next[0] - prev[0]) > 170 * pixels) path.moveTo(...next);
-            else path.lineTo(...next);
-            prev = next;
+      let path;
+      for (const polygon of unwrappedPolygons(shape)) {
+        if (polygon.top < latitude - halfHeight || polygon.bottom > latitude + halfHeight) continue;
+        const first = Math.ceil((left - polygon.right) / 360);
+        const last = Math.floor((right - polygon.left) / 360);
+        for (let copy = first; copy <= last; copy += 1) {
+          const offset = 360 * copy;
+          path ??= new Path2D();
+          for (const ring of polygon.rings) {
+            const [firstX, firstY] = ring[0];
+            path.moveTo(xFor(firstX + offset), yFor(firstY));
+            for (let index = 1; index < ring.length; index += 1) {
+              const [x, y] = ring[index];
+              path.lineTo(xFor(x + offset), yFor(y));
+            }
+            path.closePath();
           }
-          path.closePath();
         }
       }
       return path;
@@ -109,6 +157,7 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
 
     function paintShape(shape, color, target) {
       const path = pathFor(shape);
+      if (!path) return;
       context.fillStyle = color;
       context.strokeStyle = colors.border;
       context.lineWidth = .75 * scale;
@@ -117,7 +166,6 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
       if (target) hitAreas.push({ path, target });
     }
 
-    const continents = new Map(CONTINENTS.map((continent) => [continent.id, continent]));
     for (const country of world) {
       const continent = continents.get(country.continent);
       const isWorld = !selected;
@@ -133,7 +181,8 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
     }
 
     for (const mark of markers) {
-      const [x, y] = project(mark.center);
+      const x = xFor(longitudeNear(mark.center[0], longitude));
+      const y = yFor(mark.center[1]);
       if (x < 6 || x > canvas.width - 6 || y < 6 || y > canvas.height - 6) continue;
       const path = new Path2D();
       path.arc(x, y, (mark.label ? 10 : 6) * scale, 0, Math.PI * 2);
@@ -152,19 +201,75 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
       context.fillStyle = colors.text;
       context.fillText(mark.name, x + offset, y + 4 * scale);
     }
+    context.restore();
   }
 
-  canvas.onclick = (event) => {
+  function clickMap(event) {
+    if (animationFrame != null || !strip) return;
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) * canvas.width / rect.width;
     const y = (event.clientY - rect.top) * canvas.height / rect.height;
+    if (x < strip[0] || x > strip[1]) return;
     const match = hitAreas.findLast(({ path }) => context.isPointInPath(path, x, y, 'evenodd'));
     if (match) choose(match.target);
-  };
-  canvas._mapObserver = new ResizeObserver(paint);
-  canvas._mapObserver.observe(canvas);
-  paint();
-  return paint;
+  }
+
+  function show(world, shapes, markers, bounds, selected, complete) {
+    if (!context) return;
+    scene = { world, shapes, markers, selected, active: new Map(shapes.map(({ id, type }) => [id, type])) };
+    canvas.onclick = clickMap;
+    cancelAnimationFrame(animationFrame);
+    animationFrame = undefined;
+    const [left, bottom, right, top] = bounds;
+    const longitude = (left + right) / 2;
+    const end = {
+      longitude: camera ? longitudeNear(longitude, camera.longitude) : longitude,
+      latitude: (bottom + top) / 2,
+      horizontal: right - left,
+      vertical: top - bottom,
+      stretch: selected ? 0 : 1,
+    };
+    if (!camera || reducedMotion.matches || Object.keys(end).every((key) => Math.abs(end[key] - camera[key]) < 1e-6)) {
+      camera = end;
+      canvas.classList.remove('is-zooming');
+      paint();
+      complete?.();
+      return;
+    }
+
+    const start = camera;
+    const started = performance.now();
+    const duration = 480;
+    canvas.classList.add('is-zooming');
+
+    function zoom(now) {
+      const progress = Math.min(1, (now - started) / duration);
+      const fraction = progress * progress * (3 - 2 * progress);
+      if (progress < 1 && !reducedMotion.matches) {
+        camera = {
+          longitude: start.longitude + fraction * (end.longitude - start.longitude),
+          latitude: start.latitude + fraction * (end.latitude - start.latitude),
+          horizontal: start.horizontal * (end.horizontal / start.horizontal) ** fraction,
+          vertical: start.vertical * (end.vertical / start.vertical) ** fraction,
+          stretch: start.stretch + fraction * (end.stretch - start.stretch),
+        };
+        paint();
+        animationFrame = requestAnimationFrame(zoom);
+      } else {
+        camera = end;
+        animationFrame = undefined;
+        canvas.classList.remove('is-zooming');
+        paint();
+        complete?.();
+      }
+    }
+
+    paint();
+    animationFrame = requestAnimationFrame(zoom);
+  }
+
+  new ResizeObserver(paint).observe(canvas);
+  return { show, paint };
 }
 
 export async function mountRegionBrowser(section, { reviews, registered, renderPosts }) {
@@ -229,6 +334,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   const canvas = element('canvas', 'atlas-canvas');
   canvas.setAttribute('aria-label', '可通过地图或下方的选单选择地区');
   const mapStage = element('div', 'map-stage');
+  const atlas = createMapRenderer(canvas, choose);
   const backButton = button('返回上一级', 'map-back', () => {
     trail.pop();
     renderMap();
@@ -249,7 +355,6 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   let mode = 'map';
   let renderId = 0;
   let world;
-  let repaintMap;
   let drawerAnimation;
   let closing = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -257,7 +362,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   const updateDock = () => dock.style.setProperty('--header-height', `${siteHeader.offsetHeight}px`);
   new ResizeObserver(updateDock).observe(siteHeader);
   updateDock();
-  document.addEventListener('feizhu-theme-change', () => repaintMap?.());
+  document.addEventListener('feizhu-theme-change', atlas.paint);
 
   function ballFrame() {
     const { left, top, width, height } = toggle.getBoundingClientRect();
@@ -394,11 +499,16 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     let choices = [];
     let shapes = [];
     let markers = [];
-    let bounds = [-178, -60, 178, 84];
+    let bounds;
+    let focusFeed = false;
 
     if (!current) {
+      const [longitude, latitude] = world.find((country) => country.id === 'CHN').center;
+      const latitudeRadius = Math.max(84 - latitude, latitude + 60);
+      bounds = [longitude - 180, latitude - latitudeRadius, longitude + 180, latitude + latitudeRadius];
       choices = CONTINENTS.map((item) => ({ ...item, type: 'continent' }));
       markers = choices.map((item) => ({ ...item, label: true }));
+      markers.push({ center: [longitude, latitude], name: '中国', label: true, clickable: false });
       showUnplaced(controls);
     } else if (!country) {
       bounds = continent.bounds;
@@ -433,13 +543,16 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
         markers = choices;
       } else {
         markers = [{ ...current, label: true, clickable: false }];
-        showPosts(current, focusPosts);
+        showPosts(current);
+        focusFeed = focusPosts;
       }
       const active = new Set(regions.filter(({ place }) => place?.country === country.id).map(({ place }) => place.city));
       markers = markers.map((item) => ({ ...item, label: item.label || active.has(item.city) || markers.length <= 3 }));
     }
 
-    repaintMap = drawMap(canvas, world, shapes, markers, bounds, current, choose);
+    atlas.show(world, shapes, markers, bounds, current, focusFeed ? () => {
+      if (update === renderId && mode === 'map') feed.querySelector('h2')?.focus();
+    } : undefined);
     if (!choices.length) {
       if (current?.type === 'country' || current?.type === 'division') controls.append(element('p', 'notice atlas-empty', '暂无城市地图数据。'));
       return;

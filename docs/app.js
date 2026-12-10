@@ -34,12 +34,32 @@ function updateThemeButton() {
 }
 
 if (themeButton) {
-  themeButton.addEventListener('click', () => {
-    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let themeTimer;
+
+  function applyTheme() {
+    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = theme;
     try { localStorage.setItem('feizhu-theme', theme); } catch {}
     updateThemeButton();
     document.dispatchEvent(new Event('feizhu-theme-change'));
+  }
+
+  themeButton.addEventListener('click', () => {
+    if (reducedMotion.matches) {
+      applyTheme();
+      return;
+    }
+    if (typeof document.startViewTransition === 'function') {
+      document.startViewTransition(applyTheme);
+      return;
+    }
+    root.classList.add('theme-blend');
+    void getComputedStyle(root).backgroundColor;
+    applyTheme();
+    clearTimeout(themeTimer);
+    themeTimer = setTimeout(() => root.classList.remove('theme-blend'), 280);
   });
   updateThemeButton();
 }
