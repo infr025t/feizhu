@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173c37">
+  <meta name="referrer" content="no-referrer">
+  <title>手机端操作指南 · 肥猪俱乐部</title>
+  <link rel="stylesheet" href="./app.css?v=1">
+</head>
+<body>
+  <header class="bar">
+    <div class="frame bar-inner">
+      <div class="brand"><img src="./icon-192.png" width="40" height="40" alt=""><span>肥猪俱乐部<small>手机管理端</small></span></div>
+      <a class="guide" href="./">返回管理端</a>
+    </div>
+  </header>
+  <main class="frame instructions">
+    <h1>手机端操作指南</h1>
+    <p>手机端可以搜索、新增、编辑和删除餐厅评价，也可以新增地区。提交后，系统会将改动写入网页仓库。</p>
+
+    <h2 id="install">安装到主屏幕</h2>
+    <ol>
+      <li><strong>iPhone</strong> 用 Safari 打开<a href="./">手机管理端</a>，打开分享菜单，选择「添加到主屏幕」。系统显示「作为网页 App 打开」时，保持开启并点「添加」。<a href="https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios">Apple 安装说明</a></li>
+      <li><strong>Android</strong> 用 Chrome 打开<a href="./">手机管理端</a>，点右上角菜单，选择「添加到主屏幕」或「安装应用」。<a href="https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&amp;hl=zh-Hans">Chrome 安装说明</a></li>
+    </ol>
+
+    <h2 id="token">创建访问令牌</h2>
+    <ol>
+      <li>先登录有权编辑 <code>infr025t/feizhu</code> 的 GitHub 账号。仓库所有者可以<a href="https://github.com/settings/personal-access-tokens/new?name=Feizhu%20Mobile&amp;target_name=infr025t&amp;expires_in=30&amp;contents=write">创建细粒度令牌</a>。</li>
+      <li>在「Resource owner」选择 <code>infr025t</code>，在「Repository access」选择「Only select repositories」，只勾选 <code>feizhu</code>。将「Contents」设为「Read and write」，设置有效期，然后生成令牌。</li>
+      <li>仓库协作者如果无法用细粒度令牌选择该仓库，可<a href="https://github.com/settings/tokens/new?description=Feizhu%20Mobile&amp;scopes=public_repo">创建经典令牌</a>，只勾选 <code>public_repo</code> 并设置有效期。此范围也适用于该账号可写的其他公开仓库。<a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">GitHub 令牌说明</a></li>
+      <li>把令牌复制到手机管理端，点「验证并进入」。像保管密码一样保管令牌。应用只在页面运行期间使用令牌，手动退出或重新加载页面后需要重新输入。</li>
+    </ol>
+
+    <h2>管理评价</h2>
+    <ul>
+      <li>在搜索框输入餐厅、显示地点或地区。点对应卡片的「编辑」即可查看正文并调整内容。</li>
+      <li>点「新增评价」，填写餐厅、地区、显示地点、正文和 0–10 分的评分，评分可精确到一位小数。图片选填，可选 JPG、PNG 或 WebP，单张最大 15 MB。编辑时可以换图或移除原图。</li>
+      <li>勾选「标记为示例评价」后，应用会在正文末尾加上「（示例）」。</li>
+      <li>点「保存并发布」提交更改。删除时先检查餐厅名称，再点「删除并发布」。</li>
+    </ul>
+
+    <h2>新增地区</h2>
+    <p>点「新增地区」，填写显示名称，依次选国家或地区、省级行政区和城市。日本和新加坡按界面直接选城市。陵水还要选大学城附近或大学城外。城市不在名单中时，选「手动填写城市」并填写经纬度。保存之后，新增地区会出现在评价表单的地区列表。</p>
+
+    <h2>确认发布与处理问题</h2>
+    <ul>
+      <li>提交成功后可以点「查看本次提交」。公开网页会在 GitHub Pages 部署完成后更新。电脑端开始编辑前，先拉取网页仓库的最新提交。</li>
+      <li>遇到权限错误时，检查账号对仓库的写入权限，以及令牌是否已过期或缺少 Contents 写入权限。令牌失效后，退出验证并重新输入有效令牌。</li>
+      <li>如果有人在别处改过同一篇评价，先保留正在编辑的文字，再取消编辑、刷新列表并重新打开该评价。</li>
+    </ul>
+  </main>
+</body>
+</html>

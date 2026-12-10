@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173c37">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>肥猪俱乐部管理端</title>
+  <link rel="stylesheet" href="./app.css?v=1">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png">
+  <script type="module" src="./app.js?v=1"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="frame bar-inner">
+      <div class="brand"><img src="./icon-192.png" width="40" height="40" alt=""><span>肥猪俱乐部<small>手机管理端</small></span></div>
+      <a href="./guide.html" class="guide">操作指南</a>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section id="gate" class="gate" aria-labelledby="gate-title">
+      <h1 id="gate-title">验证 GitHub 权限</h1>
+      <p>使用有权编辑 <strong>infr025t/feizhu</strong> 的账号令牌，管理俱乐部的餐厅评价和地区。</p>
+      <form id="verify-form" autocomplete="off">
+        <label for="credential">GitHub 访问令牌</label>
+        <input id="credential" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <button class="primary" type="submit">验证并进入</button>
+        <p class="error" role="status" id="verify-status"></p>
+      </form>
+      <div class="gate-links">
+        <a href="./guide.html#token">怎样创建访问令牌</a>
+        <a href="../">查看公开网页</a>
+      </div>
+    </section>
+
+    <section id="manager" hidden aria-labelledby="manager-title">
+      <div class="account-row">
+        <p id="account"></p>
+        <button class="flat" id="logout" type="button">退出验证</button>
+      </div>
+      <div class="manager-heading">
+        <h1 id="manager-title">评价管理</h1>
+        <a href="../" target="_blank" rel="noopener noreferrer">查看公开网页</a>
+      </div>
+      <div class="add-actions">
+        <button class="primary" id="new-review" type="button">＋ 新增评价</button>
+        <button class="flat" id="new-region" type="button">＋ 新增地区</button>
+      </div>
+      <label for="search">搜索评价</label>
+      <input id="search" type="search" placeholder="餐厅、地点或地区" autocomplete="off">
+      <div class="list-toolbar">
+        <p id="list-status" role="status"></p>
+        <button class="flat" id="reload" type="button">刷新列表</button>
+      </div>
+      <a id="commit-link" target="_blank" rel="noopener noreferrer" hidden>查看本次提交</a>
+      <ul id="records" aria-label="餐厅评价列表"></ul>
+    </section>
+  </main>
+
+  <dialog id="review-editor" aria-labelledby="review-title">
+    <form id="review-form">
+      <h2 id="review-title">新增评价</h2>
+      <div class="fields">
+        <label class="wide">餐厅名称<input name="restaurant" maxlength="100" required></label>
+        <label>地区<select name="region" required></select></label>
+        <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
+        <label class="wide">显示地点<input name="location" maxlength="80" placeholder="例如 陵水 · 黎安大学城" required></label>
+        <label class="wide">评价正文<textarea name="body" rows="5" maxlength="6000" required></textarea></label>
+        <label class="wide">帖子图片（选填）<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除原图</label>
+        <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
+      </div>
+      <p class="error" role="alert" id="review-error"></p>
+      <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="region-editor" aria-labelledby="region-title">
+    <form id="region-form">
+      <h2 id="region-title">新增地区</h2>
+      <div class="fields">
+        <label class="wide">地区名称<input name="name" maxlength="45" required></label>
+        <label class="wide">国家或地区<select name="country" required><option value="">正在读取地图…</option></select></label>
+        <label class="wide" id="province" hidden>省级行政区<select name="division" disabled></select></label>
+        <label class="wide">城市<select name="city" required disabled><option value="">请先选择国家或地区</option></select></label>
+        <label class="wide" id="zone" hidden>陵水分区<select name="zone" disabled><option value="">请选择分区</option><option value="campus">大学城附近</option><option value="outside">大学城外</option></select></label>
+        <label class="wide custom" hidden>城市名称<input name="cityName" maxlength="60" disabled></label>
+        <label class="custom" hidden>经度<input name="longitude" type="number" inputmode="decimal" step="any" min="-180" max="180" disabled></label>
+        <label class="custom" hidden>纬度<input name="latitude" type="number" inputmode="decimal" step="any" min="-90" max="90" disabled></label>
+      </div>
+      <p class="error" role="alert" id="region-error"></p>
+      <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-editor" aria-labelledby="delete-title">
+    <form id="delete-form">
+      <h2 id="delete-title">删除评价</h2>
+      <p id="delete-message"></p>
+      <p class="error" role="alert" id="delete-error"></p>
+      <div class="dialog-actions"><button class="flat" type="button" data-close autofocus>取消</button><button class="danger" type="submit">删除并发布</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
