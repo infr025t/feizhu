@@ -162,5 +162,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/5d7d7d4b289ae25ed19e730264d90b14cfd419193bfcf476b4551911bdc6b852.webp"
+  },
+  {
+    "id": "16e751f6-25f1-4326-8d30-0230a76001c7",
+    "createdAt": "2026-12-10T16:23:18.175Z",
+    "restaurant": "兰姐化州牛杂",
+    "location": "大墩村",
+    "body": "位置是在原来椰岛那个店那里，也就是长沙小吃隔壁，店面略小。这家性价比还不赖，而且味道可以的。尤其是冬天降温，吃他们家特别舒服，吃完浑身都热起来了。美团那个外卖貌似是他们家，但是美团上面的店名和他们家招牌不太一样。",
+    "rating": 7.7,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/bb65147c6e864425a328ccd983cd194232c04f85867f11dca0133aec67f5020c.webp"
   }
 ]
