@@ -1,4 +1,4 @@
-import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate } from './draw.js?v=20261210-7';
+import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261210-7';
 import { regionName } from './geography.js?v=20261210-7';
 
 const MAX_RATING = 10;
@@ -16,6 +16,7 @@ const titles = {
   university: '大学城评价',
   regions: '其他地区',
   packaged: '预包装食品',
+  delivery: '大学城外卖',
   group: '群聊入口',
   today: '今天吃什么',
 };
@@ -106,7 +107,8 @@ async function getRegionCatalog() {
 
 function reviewLink(review, label, className) {
   const link = element('a', className, label);
-  link.href = `./?review=${encodeURIComponent(review.id)}`;
+  const source = view === 'delivery' ? 'view=delivery&' : '';
+  link.href = `./?${source}review=${encodeURIComponent(review.id)}`;
   return link;
 }
 
@@ -130,6 +132,7 @@ function reviewCard(review, { preview = false, detail = false, fullText = detail
   const pin = element('span', 'pin');
   pin.setAttribute('aria-hidden', 'true');
   if (review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
+  if (!review.category && review.campusDelivery === true) meta.append(element('span', 'delivery-tag', '大学城外卖'));
   meta.append(pin, element('span', '', review.location || '预包装食品'));
   if (review.example) meta.append(element('span', 'sample', '示例评价'));
   if (showDate) {
@@ -218,6 +221,22 @@ async function universityListings() {
   }
 }
 
+async function deliveryListings() {
+  const section = subpage(titles.delivery);
+  section.classList.add('delivery-page');
+  const results = element('div');
+  section.append(results);
+  notice(results, '正在加载外卖评价…');
+  try {
+    const reviews = (await getDiningReviews()).filter(({ campusDelivery }) => campusDelivery === true);
+    const stores = new Set(reviews.map(({ restaurant }) => restaurantKey(restaurant)));
+    section.querySelector('.page-heading').append(element('p', '', `已收录 ${stores.size} 家店铺`));
+    renderPostFeed(results, '外卖帖子', reviews, { searchLabel: '搜索外卖帖子', emptyMessage: '还没有标记为大学城外卖的评价。' });
+  } catch {
+    notice(results, '暂时无法读取外卖评价，请刷新页面重试。');
+  }
+}
+
 const postSortOptions = [
   { key: 'rating', label: '按评分排序', ascending: '低分优先', descending: '高分优先' },
   { key: 'published', label: '按发布时间排序', ascending: '最早优先', descending: '最新优先' },
@@ -284,14 +303,15 @@ function postSortControl(ordering, updatePosts) {
   return control;
 }
 
-function renderPostFeed(container, title, entries, { all = false, close, packaged = false } = {}) {
+function renderPostFeed(container, title, entries, { all = false, close, packaged = false, searchLabel, emptyMessage } = {}) {
   const header = element('div', 'post-feed-header');
   const heading = element('h2', '', title);
   heading.tabIndex = -1;
   header.append(heading);
 
   const tools = element('div', 'post-tools');
-  const label = element('label', 'post-search', all ? '搜索所有帖子' : packaged ? '搜索当前栏目帖子' : '搜索当前地区帖子');
+  const defaultLabel = all ? '搜索所有帖子' : packaged ? '搜索当前栏目帖子' : '搜索当前地区帖子';
+  const label = element('label', 'post-search', searchLabel ?? defaultLabel);
   const input = element('input');
   input.type = 'search';
   input.placeholder = packaged ? '食品名称或评价内容' : '餐厅、地点或评价内容';
@@ -311,6 +331,7 @@ function renderPostFeed(container, title, entries, { all = false, close, package
     text: [review.restaurant, review.region, review.location, review.body].join(' ').normalize('NFKC').toLowerCase(),
   }));
   const ordering = { key: 'published', ascending: false };
+  const noPosts = emptyMessage ?? (packaged ? '该栏目还没有发布评价。' : all ? '还没有发布评价。' : '该地区还没有发布评价。');
 
   function updatePosts() {
     const query = input.value.normalize('NFKC').trim().toLowerCase();
@@ -327,7 +348,7 @@ function renderPostFeed(container, title, entries, { all = false, close, package
     }
     status.textContent = `显示 ${matches.length} 条帖子`;
     if (matches.length) posts.replaceChildren(...matches.map(({ review }) => reviewCard(review, { fullText: true, showDate: true })));
-    else notice(posts, terms.length || groupManagedOnly ? '未找到符合条件的帖子。' : packaged ? '该栏目还没有发布评价。' : all ? '还没有发布评价。' : '该地区还没有发布评价。');
+    else notice(posts, terms.length || groupManagedOnly ? '未找到符合条件的帖子。' : noPosts);
   }
 
   if (all) header.append(postSortControl(ordering, updatePosts));
@@ -419,8 +440,9 @@ async function detail() {
     const review = (await getReviews()).find(({ id }) => id === reviewId);
     if (!review) return notice(content, '找不到这篇评价。');
     document.title = `${review.restaurant} · 肥猪俱乐部`;
-    const link = element('a', 'text-link back-link', review.category ? '返回预包装食品' : review.region === UNIVERSITY ? '返回大学城评价' : '返回其他地区');
-    link.href = review.category ? packagedURL(review.category) : review.region === UNIVERSITY ? './?view=university' : './?view=regions';
+    const fromDelivery = view === 'delivery' && !review.category && review.campusDelivery === true;
+    const link = element('a', 'text-link back-link', fromDelivery ? '返回大学城外卖' : review.category ? '返回预包装食品' : review.region === UNIVERSITY ? '返回大学城评价' : '返回其他地区');
+    link.href = fromDelivery ? './?view=delivery' : review.category ? packagedURL(review.category) : review.region === UNIVERSITY ? './?view=university' : './?view=regions';
     section.prepend(link);
     content.replaceChildren(reviewCard(review, { detail: true }));
   } catch {
@@ -504,6 +526,7 @@ async function today() {
       const meta = element('p', 'result-meta', picked.review.location);
       if (picked.review.example) meta.append(element('span', 'sample', '示例评价'));
       if (picked.review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
+      if (picked.review.campusDelivery === true) meta.append(element('span', 'delivery-tag', '大学城外卖'));
       card.append(meta, element('h2', '', picked.review.restaurant), ratingBox(picked.rating), reviewLink(picked.review, '查看评价', 'text-link'));
       result.replaceChildren(card);
       buttonLabel.textContent = '再抽一次';
@@ -519,6 +542,7 @@ if (reviewId !== null) detail();
 else if (view === 'university') universityListings();
 else if (view === 'regions') regionsPage();
 else if (view === 'packaged') packagedPage();
+else if (view === 'delivery') deliveryListings();
 else if (view === 'group') group();
 else if (view === 'today') today();
 else home();

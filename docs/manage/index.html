@@ -7,21 +7,21 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>肥猪俱乐部管理端</title>
-  <link rel="stylesheet" href="./app.css?v=2">
+  <link rel="stylesheet" href="./app.css?v=3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </head>
 <body>
   <header class="bar">
-    <div class="frame bar-inner">
-      <div class="brand"><img src="./icon-192.png" width="40" height="40" alt=""><span>肥猪俱乐部<small>手机管理端</small></span></div>
+    <div class="frame manage-frame bar-inner">
+      <div class="brand"><img src="./icon-192.png" width="40" height="40" alt=""><span>肥猪俱乐部<small>管理端</small></span></div>
       <a href="./guide.html" class="guide">操作指南</a>
     </div>
   </header>
 
-  <main class="frame">
+  <main class="frame manage-frame">
     <section id="gate" class="gate" aria-labelledby="gate-title">
       <h1 id="gate-title">验证 GitHub 权限</h1>
       <p>使用有权编辑 <strong>infr025t/feizhu</strong> 的账号令牌，管理评价、地区和食品栏目。</p>
@@ -77,6 +77,7 @@
         <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除原图</label>
         <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
         <label class="check wide"><input name="groupManaged" type="checkbox">群管理编写</label>
+        <label class="check wide" id="review-delivery"><input name="campusDelivery" type="checkbox">大学城外卖</label>
       </div>
       <p class="error" role="alert" id="review-error"></p>
       <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>

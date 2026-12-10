@@ -1,5 +1,5 @@
 import { categoriesPath, githubSession } from './github.js?v=2';
-import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=2';
+import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=3';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -60,6 +60,7 @@ function card(review, categoryLabel) {
   });
   actions.append(edit, remove);
   if (review.groupManaged === true) item.append(node('span', '群管理编写', 'managed-badge'));
+  if (!review.category && review.campusDelivery === true) item.append(node('span', '大学城外卖', 'delivery-badge'));
   item.append(top, node('p', detail.filter(Boolean).join(' · '), 'meta'), actions);
   return item;
 }
@@ -154,6 +155,7 @@ function openReview(review) {
     elements.kind.value = review.category ? 'packaged' : 'dining';
     elements.category.value = review.category ?? '';
     elements.groupManaged.checked = review.groupManaged === true;
+    elements.campusDelivery.checked = review.campusDelivery === true;
   }
   updateReviewKind();
   $('review-editor').showModal();
@@ -171,6 +173,8 @@ function updateReviewKind() {
   const packaged = reviewForm.elements.kind.value === 'packaged';
   showField($('review-region'), !packaged);
   showField($('review-category'), packaged);
+  $('review-delivery').hidden = packaged;
+  reviewForm.elements.campusDelivery.disabled = packaged;
   $('review-name-label').textContent = packaged ? '食品名称' : '餐厅名称';
   $('review-location-label').textContent = packaged ? '购买地点或渠道（选填）' : '显示地点';
   reviewForm.elements.location.placeholder = packaged ? '例如 某超市' : '例如 陵水 · 黎安大学城';

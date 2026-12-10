@@ -33,8 +33,13 @@ export function reviewFields(form, photo, { id, createdAt, previous }) {
   }
   const groupManaged = values.has('groupManaged');
   const review = { ...previous, id, createdAt, restaurant, location, body, rating, ratingScale: 10, region: category ? '' : region, example, groupManaged };
-  if (category) review.category = category;
-  else delete review.category;
+  if (category) {
+    review.category = category;
+    delete review.campusDelivery;
+  } else {
+    delete review.category;
+    review.campusDelivery = values.has('campusDelivery');
+  }
   if (photo) review.image = `./${photo.path.slice('docs/'.length)}`;
   else if (values.has('removeImage')) delete review.image;
   return review;

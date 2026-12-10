@@ -19,6 +19,7 @@ body, h1, h2, h3, p { margin: 0; }
 a { color: #24614d; text-underline-offset: .22em; }
 :focus-visible { outline: 3px solid #a35837; outline-offset: 3px; }
 .frame { width: min(100% - 2rem, 42rem); margin-inline: auto; }
+.manage-frame { width: min(100% - 2rem, 68rem); }
 .bar { background: var(--pine); color: var(--surface); padding-top: env(safe-area-inset-top); }
 .bar-inner, .brand, .account-row, .manager-heading, .list-toolbar, .card-top, .card-actions { display: flex; align-items: center; gap: .65rem; }
 .bar-inner, .account-row, .manager-heading, .list-toolbar, .card-top { justify-content: space-between; }
@@ -62,9 +63,11 @@ textarea { resize: vertical; }
 .card-top { align-items: flex-start; }
 .rating { flex: none; padding: .3rem .55rem; border-radius: .5rem; background: var(--blush); color: #733c2b; font-size: .85rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .meta { font-size: .84rem; color: var(--muted); line-height: 1.45; }
-.managed-badge { width: fit-content; padding: .3rem .5rem; border-radius: .4rem; background: var(--blush); color: #733c2b; font-size: .82rem; font-weight: 750; }
+.managed-badge, .delivery-badge { width: fit-content; padding: .3rem .5rem; border-radius: .4rem; font-size: .82rem; font-weight: 750; }
+.managed-badge { background: var(--blush); color: #733c2b; }
+.delivery-badge { background: var(--mint); color: var(--pine); }
 .card-actions { border-top: 1px solid var(--line); justify-content: flex-end; gap: .2rem; padding-top: .35rem; }
-.empty { padding: 1rem 0; color: var(--muted); }
+.empty { grid-column: 1 / -1; padding: 1rem 0; color: var(--muted); }
 dialog { width: min(100% - 1.4rem, 32rem); max-height: min(100% - 1.4rem, 90dvh); padding: clamp(1rem, 4vw, 1.6rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); color: inherit; overflow: auto; }
 dialog::backdrop { background: #16332dd0; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
@@ -77,3 +80,7 @@ dialog::backdrop { background: #16332dd0; }
 .instructions p { margin-block: .65rem; }
 .instructions ol, .instructions ul { padding-inline-start: 1.4rem; }
 .instructions li + li { margin-top: .45rem; }
+
+@media (min-width: 880px) {
+  #records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
