@@ -176,5 +176,19 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/bb65147c6e864425a328ccd983cd194232c04f85867f11dca0133aec67f5020c.webp"
+  },
+  {
+    "id": "722ae213-e93f-4d2d-b05f-50830a063c7c",
+    "createdAt": "2026-12-10T16:26:03.699Z",
+    "restaurant": "砂锅粥",
+    "location": "大墩村夜市",
+    "body": "还行，但是个人不是很喜欢吃海鲜，所以主观偏低。\n\n冬天吃这样一顿也挺舒服的我说实话，而且很适合聚餐，价格也不贵。",
+    "rating": 7,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/f83f74515690c52e5889a2286683b41fe378b773f3dcd661bebc9d2d9c9ba1b0.webp"
   }
 ]
