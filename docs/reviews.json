@@ -120,5 +120,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/ec41314a80931908d7588a401c32ef9176257927d7052265d34c3eb0168ddac8.webp"
+  },
+  {
+    "id": "8860fd6e-0ec0-4ade-b1d3-e48efbd007cd",
+    "createdAt": "2026-12-10T16:10:30.836Z",
+    "restaurant": "黄家螺蛳粉",
+    "location": "大墩村",
+    "body": "很难评，价格很贵，味道一般，服务态度还差。难怪店里面门可罗雀。唯一去吃的一次服务员一直在玩手机，宁愿玩手机也不把我这个店里面唯一一个客人的餐端过来，反而在旁边一直催我“你的餐好了”。从来没有见过这么神人的店。",
+    "rating": 4.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/743218e66d9f645a61444f079a2a66887613ea7fdb8dd21760ee4a35ca1cc2d0.webp"
   }
 ]
