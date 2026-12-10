@@ -1,4 +1,5 @@
 import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate } from './draw.js';
+import { regionName } from './geography.js';
 
 const MAX_RATING = 10;
 const main = document.querySelector('main');
@@ -41,7 +42,7 @@ async function getReviews() {
 
 async function getRegionCatalog() {
   const [reviews, saved] = await Promise.all([getReviews(), getJson('./regions.json').catch(() => [])]);
-  const regions = new Set([...saved, ...reviews.map((review) => review.region)]);
+  const regions = new Set([...saved.map(regionName), ...reviews.map((review) => review.region)]);
   regions.delete(UNIVERSITY);
   return { reviews, regions: [...regions].sort((a, b) => a.localeCompare(b, 'zh-CN')) };
 }
@@ -65,7 +66,7 @@ function ratingBox(rating) {
   return row;
 }
 
-function reviewCard(review, { preview = false, detail = false } = {}) {
+function reviewCard(review, { preview = false, detail = false, fullText = detail } = {}) {
   const article = element('article', detail ? 'review detail' : 'review');
   const headline = element('div', 'review-head');
   const meta = element('div', 'review-location');
@@ -75,8 +76,20 @@ function reviewCard(review, { preview = false, detail = false } = {}) {
   if (review.example) meta.append(element('span', 'sample', '示例评价'));
   headline.append(meta, element(detail ? 'h1' : 'h2', 'restaurant', review.restaurant));
   const copy = element('div', 'review-copy');
-  copy.append(element('p', preview || !detail ? 'preview-text' : 'full-text', review.body));
+  copy.append(element('p', fullText ? 'full-text' : 'preview-text', review.body));
   if (!detail) copy.append(reviewLink(review, '查看完整评价', 'text-link'));
+  if (!preview) {
+    const image = element('img', 'post-image');
+    const fallback = './assets/review-placeholder.png';
+    const hasImage = /^\.\/assets\/reviews\/[a-f0-9]{64}\.webp$/.test(review.image ?? '');
+    image.src = hasImage ? review.image : fallback;
+    image.alt = hasImage ? `${review.restaurant}的评价配图` : '';
+    image.loading = 'lazy';
+    image.width = 960;
+    image.height = 640;
+    if (hasImage) image.addEventListener('error', () => { image.src = fallback; image.alt = ''; }, { once: true });
+    article.append(image);
+  }
   article.append(headline, ratingBox(review.rating), copy);
   return article;
 }
@@ -129,31 +142,45 @@ async function home() {
   }
 }
 
-async function listings(isUniversity) {
-  const section = subpage(titles[view], isUniversity ? '黎安国际教育创新实验区附近的餐厅评价。' : '按地区浏览餐厅评价。');
+async function universityListings() {
+  const section = subpage(titles[view], '黎安国际教育创新实验区附近的餐厅评价。');
   const results = element('div', 'review-list');
   section.append(results);
   notice(results, '正在加载评价…');
   try {
-    const { reviews, regions } = await getRegionCatalog();
-    const category = reviews.filter((review) => (review.region === UNIVERSITY) === isUniversity);
-    const show = (region) => {
-      const shown = region ? category.filter((review) => review.region === region) : category;
-      if (!shown.length) return notice(results, '这里还没有发布评价。');
-      results.replaceChildren(...shown.map((review) => reviewCard(review)));
-    };
-    if (!isUniversity && regions.length) {
-      const label = element('label', 'filter', '地区');
-      const select = element('select');
-      select.add(new Option('全部地区', ''));
-      for (const region of regions) select.add(new Option(region, region));
-      label.append(select);
-      section.insertBefore(label, results);
-      select.addEventListener('change', () => show(select.value));
-    }
-    show('');
+    const reviews = (await getReviews()).filter(({ region }) => region === UNIVERSITY);
+    if (reviews.length) results.replaceChildren(...reviews.map((review) => reviewCard(review)));
+    else notice(results, '这里还没有发布评价。');
   } catch {
     notice(results, '暂时无法读取评价，请刷新页面重试。');
+  }
+}
+
+async function regionsPage() {
+  const section = subpage(titles[view]);
+  section.classList.add('regions-page');
+  const loading = element('div');
+  notice(loading, '正在加载地区…');
+  section.append(loading);
+  try {
+    const [{ mountRegionBrowser }, reviews, registered] = await Promise.all([
+      import('./region-browser.js'), getReviews(), getJson('./regions.json').catch(() => []),
+    ]);
+    loading.remove();
+    await mountRegionBrowser(section, {
+      reviews, registered,
+      renderPosts(container, title, entries) {
+        const heading = element('h2', '', title);
+        heading.tabIndex = -1;
+        const posts = element('div', 'review-feed');
+        if (entries.length) posts.append(...entries.map((review) => reviewCard(review, { fullText: true })));
+        else notice(posts, '该地区还没有发布评价。');
+        container.replaceChildren(heading, posts);
+      },
+    });
+  } catch {
+    if (!loading.isConnected) section.append(loading);
+    notice(loading, '暂时无法读取地区，请刷新页面重试。');
   }
 }
 
@@ -247,7 +274,8 @@ async function today() {
 }
 
 if (reviewId !== null) detail();
-else if (view === 'university' || view === 'regions') listings(view === 'university');
+else if (view === 'university') universityListings();
+else if (view === 'regions') regionsPage();
 else if (view === 'packaged') notice(subpage(titles[view]).appendChild(element('div')), '食品分类与评价待添加。');
 else if (view === 'group') group();
 else if (view === 'today') today();

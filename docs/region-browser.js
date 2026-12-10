@@ -1,0 +1,378 @@
+import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, regionName, selectPosts } from './geography.js';
+
+const levels = { continent: '选择洲', country: '选择国家或地区', division: '选择省级行政区或直达城市', city: '选择城市', zone: '选择陵水分区' };
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, className, handle) {
+  const control = element('button', className, label);
+  control.type = 'button';
+  control.addEventListener('click', handle);
+  return control;
+}
+
+function sorted(items) {
+  return [...items].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+}
+
+function embeddedCities(data, regions, country) {
+  const cities = new Map(data.cities.map((city) => [city.id, city]));
+  for (const { place } of regions) {
+    if (place?.country === country && place.cityName && !cities.has(place.city)) cities.set(place.city, customCity(place));
+  }
+  return [...cities.values()];
+}
+
+function longitudeNear(longitude, middle) {
+  return longitude - 360 * Math.round((longitude - middle) / 360);
+}
+
+function mapBounds(shape, center) {
+  const [longitude, latitude] = center;
+  let left = longitude - .18;
+  let right = longitude + .18;
+  let bottom = latitude - .14;
+  let top = latitude + .14;
+  for (const polygon of shape) {
+    for (const [rawLongitude, y] of polygon[0]) {
+      const x = longitudeNear(rawLongitude, longitude);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      bottom = Math.min(bottom, y);
+      top = Math.max(top, y);
+    }
+  }
+  return [left, bottom, right, top];
+}
+
+function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
+  const context = canvas.getContext('2d');
+  const previous = canvas._mapObserver;
+  previous?.disconnect();
+  if (!context) return;
+  let hitAreas = [];
+
+  function paint() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const [left, bottom, right, top] = bounds;
+    const middle = (left + right) / 2;
+    const pixels = Math.min((canvas.width - 36 * scale) / (right - left), (canvas.height - 28 * scale) / (top - bottom));
+    const project = ([x, y]) => [canvas.width / 2 + (longitudeNear(x, middle) - middle) * pixels, canvas.height / 2 - (y - (top + bottom) / 2) * pixels];
+    const active = new Map(shapes.map(({ id, type }) => [id, type]));
+    hitAreas = [];
+    context.fillStyle = '#e8eee7';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.lineJoin = 'round';
+
+    function pathFor(shape) {
+      const path = new Path2D();
+      for (const polygon of shape) {
+        for (const ring of polygon) {
+          const start = project(ring[0]);
+          path.moveTo(...start);
+          let prev = start;
+          for (const point of ring.slice(1)) {
+            const next = project(point);
+            if (Math.abs(next[0] - prev[0]) > 170 * pixels) path.moveTo(...next);
+            else path.lineTo(...next);
+            prev = next;
+          }
+          path.closePath();
+        }
+      }
+      return path;
+    }
+
+    function paintShape(shape, color, target) {
+      const path = pathFor(shape);
+      context.fillStyle = color;
+      context.strokeStyle = '#faf8ef';
+      context.lineWidth = .75 * scale;
+      context.fill(path, 'evenodd');
+      context.stroke(path);
+      if (target) hitAreas.push({ path, target });
+    }
+
+    const continents = new Map(CONTINENTS.map((continent) => [continent.id, continent]));
+    for (const country of world) {
+      const continent = continents.get(country.continent);
+      const isWorld = !selected;
+      const isActive = active.get(country.id) === 'country' || country.id === selected?.id;
+      const target = isWorld && continent ? { ...continent, type: 'continent' } : active.has(country.id) ? { ...country, type: 'country' } : null;
+      const color = isWorld ? continent?.color ?? '#dce2d7' : isActive ? '#a3b78c' : '#ccd6c5';
+      paintShape(country.shape, color, target);
+    }
+    for (const shape of shapes.filter((item) => item.type === 'division')) {
+      paintShape(shape.shape, '#a8ba93', shape);
+    }
+
+    for (const mark of markers) {
+      const [x, y] = project(mark.center);
+      if (x < 6 || x > canvas.width - 6 || y < 6 || y > canvas.height - 6) continue;
+      const path = new Path2D();
+      path.arc(x, y, (mark.label ? 10 : 6) * scale, 0, Math.PI * 2);
+      if (mark.clickable !== false) hitAreas.push({ path, target: mark });
+      context.beginPath();
+      context.arc(x, y, (mark.label ? 4.6 : 2.6) * scale, 0, Math.PI * 2);
+      context.fillStyle = mark.label ? '#af5039' : '#586f55';
+      context.fill();
+      if (!mark.label) continue;
+      context.font = `600 ${Math.round(13 * scale)}px system-ui, sans-serif`;
+      context.textAlign = x > canvas.width * .8 ? 'right' : 'left';
+      const offset = (context.textAlign === 'right' ? -9 : 9) * scale;
+      context.lineWidth = 3 * scale;
+      context.strokeStyle = '#f5f4e9';
+      context.strokeText(mark.name, x + offset, y + 4 * scale);
+      context.fillStyle = '#283929';
+      context.fillText(mark.name, x + offset, y + 4 * scale);
+    }
+  }
+
+  canvas.onclick = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * canvas.width / rect.width;
+    const y = (event.clientY - rect.top) * canvas.height / rect.height;
+    const match = hitAreas.findLast(({ path }) => context.isPointInPath(path, x, y, 'evenodd'));
+    if (match) choose(match.target);
+  };
+  canvas._mapObserver = new ResizeObserver(paint);
+  canvas._mapObserver.observe(canvas);
+  paint();
+}
+
+export async function mountRegionBrowser(section, { reviews, registered, renderPosts }) {
+  const regions = registered.map((region) => typeof region === 'string' ? { name: region } : region);
+  const known = new Set(regions.map(regionName));
+  for (const { region } of reviews) {
+    if (!known.has(region)) {
+      regions.push({ name: region });
+      known.add(region);
+    }
+  }
+  const unplaced = sorted(regions.filter(({ place }) => !place));
+  const dock = element('div', 'mode-dock');
+  const toggle = button('', 'mode-toggle', () => {
+    mode = mode === 'map' ? 'list' : 'map';
+    showMode();
+  });
+  dock.append(toggle);
+  section.prepend(dock);
+  const browser = element('div', 'region-browser');
+  const mapView = element('section', 'map-view');
+  const crumbs = element('nav', 'map-crumbs');
+  crumbs.setAttribute('aria-label', '地图层级');
+  const controls = element('div', 'map-controls');
+  const canvas = element('canvas', 'atlas-canvas');
+  canvas.setAttribute('aria-label', '可通过地图或下方的选单选择地区');
+  const feed = element('div', 'posts-region');
+  mapView.append(crumbs, canvas, controls);
+  const listView = element('section', 'geographic-list');
+  browser.append(mapView, listView, feed);
+  section.append(browser);
+  const countryCache = new Map();
+  let trail = [];
+  let mode = 'map';
+  let renderId = 0;
+  let world;
+
+  function showMode() {
+    const listActive = mode === 'list';
+    toggle.replaceChildren(element('span', 'mode-icon', listActive ? '◎' : '☰'), element('span', '', listActive ? '地图' : '列表'));
+    toggle.setAttribute('aria-label', listActive ? '切换到世界地图' : '切换到地区列表');
+    toggle.title = toggle.getAttribute('aria-label');
+    mapView.hidden = listActive;
+    listView.hidden = !listActive;
+    feed.replaceChildren();
+    if (listActive) renderList();
+    else if (world) renderMap();
+  }
+
+  function loadCountry(id) {
+    if (!countryCache.has(id)) {
+      countryCache.set(id, mapJson(id).catch((error) => {
+        countryCache.delete(id);
+        throw error;
+      }));
+    }
+    return countryCache.get(id);
+  }
+
+  function showPosts(leaf, scroll = false) {
+    renderPosts(feed, leaf.name, selectPosts(reviews, regions, leaf));
+    if (scroll) feed.querySelector('h2')?.focus({ preventScroll: false });
+  }
+
+  function showUnplaced(host) {
+    if (unplaced.length) {
+      const more = element('details', 'region-group unplaced');
+      const summary = element('summary', '', '未定位地区');
+      const group = element('div', 'region-places');
+      for (const region of unplaced) group.append(button(region.name, 'place-button', () => showPosts({ id: region.name, name: region.name, legacy: true }, true)));
+      more.append(summary, group);
+      host.append(more);
+    }
+  }
+
+  function renderCrumbs() {
+    crumbs.replaceChildren(button('世界地图', '', () => { trail = []; renderMap(); }));
+    trail.forEach((item, index) => {
+      const divider = element('span', 'crumb-divider', '/');
+      divider.setAttribute('aria-hidden', 'true');
+      crumbs.append(divider);
+      if (index === trail.length - 1) {
+        const current = element('span', '', item.name);
+        current.setAttribute('aria-current', 'location');
+        crumbs.append(current);
+      } else {
+        crumbs.append(button(item.name, '', () => { trail = trail.slice(0, index + 1); renderMap(); }));
+      }
+    });
+  }
+
+  function choose(item) {
+    trail = [...trail, item];
+    renderMap(true);
+  }
+
+  async function renderMap(focusPosts = false) {
+    const update = ++renderId;
+    renderCrumbs();
+    controls.replaceChildren();
+    feed.replaceChildren();
+    const [continent, country] = trail;
+    const current = trail.at(-1);
+    let choices = [];
+    let shapes = [];
+    let markers = [];
+    let bounds = [-178, -60, 178, 84];
+
+    if (!current) {
+      choices = CONTINENTS.map((item) => ({ ...item, type: 'continent' }));
+      markers = choices.map((item) => ({ ...item, label: true }));
+      showUnplaced(controls);
+    } else if (!country) {
+      bounds = continent.bounds;
+      choices = sorted(world.filter((item) => item.continent === continent.id)).map((item) => ({ ...item, type: 'country' }));
+      shapes = choices;
+      const active = new Set(regions.map(({ place }) => place?.country));
+      markers = choices.filter(({ id }) => active.has(id) || id === 'JPN' || id === 'SGP').map((item) => ({ ...item, label: true }));
+    } else {
+      let data;
+      try {
+        data = await loadCountry(country.id);
+      } catch {
+        if (update === renderId) controls.replaceChildren(element('p', 'notice', '暂时无法读取该地区地图。'));
+        return;
+      }
+      if (update !== renderId || mode !== 'map') return;
+      const cities = embeddedCities(data, regions, country.id);
+      bounds = mapBounds(current.shape ?? [], current.center);
+      const mapCity = (city) => ({ ...city, type: 'city', country: country.id, city: city.id });
+      if (current.type === 'country') {
+        shapes = sorted(data.divisions).map((item) => ({ ...item, type: 'division' }));
+        choices = [...shapes, ...sorted(cities.filter(({ division }) => !division)).map(mapCity)];
+        markers = choices.filter((item) => item.type === 'city');
+      } else if (current.type === 'division') {
+        choices = sorted(cities.filter(({ division }) => division === current.id)).map(mapCity);
+        markers = choices;
+      } else if (current.type === 'city' && current.id === LINGSHUI) {
+        choices = ZONES.map((area) => ({ ...area, type: 'zone', country: country.id, city: LINGSHUI, zone: area.id, label: true }));
+        markers = choices;
+      } else {
+        markers = [{ ...current, label: true, clickable: false }];
+        showPosts(current, focusPosts);
+      }
+      const active = new Set(regions.filter(({ place }) => place?.country === country.id).map(({ place }) => place.city));
+      markers = markers.map((item) => ({ ...item, label: item.label || active.has(item.city) || markers.length <= 3 }));
+    }
+
+    drawMap(canvas, world, shapes, markers, bounds, current, choose);
+    if (!choices.length) {
+      if (current?.type === 'country' || current?.type === 'division') controls.append(element('p', 'notice atlas-empty', '暂无城市地图数据。'));
+      return;
+    }
+    const types = new Set(choices.map(({ type }) => type));
+    const labelText = types.size > 1 ? levels.division : choices[0].type === 'division' ? '选择省级行政区' : levels[choices[0].type];
+    const label = element('label', 'atlas-select', labelText);
+    const select = element('select');
+    select.add(new Option('请选择', ''));
+    for (const [index, item] of choices.entries()) select.add(new Option(item.name, String(index)));
+    select.addEventListener('change', () => { if (select.value !== '') choose(choices[Number(select.value)]); });
+    label.append(select);
+    controls.prepend(label);
+  }
+
+  async function renderList() {
+    listView.replaceChildren(element('p', 'notice', '正在读取地区…'));
+    if (!world) return;
+    const locations = new Map();
+    const countries = new Map(world.map((country) => [country.id, country]));
+    const countryIds = [...new Set(regions.flatMap(({ place }) => place ? [place.country] : []))];
+    try {
+      for (const [country, data] of await Promise.all(countryIds.map(async (id) => [id, await loadCountry(id)]))) {
+        const cities = new Map(embeddedCities(data, regions, country).map((city) => [city.id, city]));
+        const divisions = new Map(data.divisions.map((division) => [division.id, division.name]));
+        for (const { place } of regions.filter((entry) => entry.place?.country === country)) {
+          const city = cities.get(place.city);
+          if (!city) continue;
+          const zone = ZONES.find(({ id }) => id === place.zone);
+          const division = divisions.get(city.division) ?? '';
+          const nation = countries.get(country);
+          const name = zone ? `${city.name} · ${zone.name}` : city.name;
+          locations.set(`${country}/${city.id}/${place.zone ?? ''}`, {
+            ...place, name, group: country === 'CHN' ? domesticGroup(division) : nation?.continent,
+            context: country === 'CHN' ? division : nation?.name,
+          });
+        }
+      }
+    } catch {
+      listView.replaceChildren(element('p', 'notice', '暂时无法读取部分地区，请刷新页面重试。'));
+      showUnplaced(listView);
+      return;
+    }
+    if (mode !== 'list') return;
+
+    function makeGroups(heading, groups) {
+      const column = element('div', 'region-column');
+      column.append(element('h2', '', heading));
+      for (const [code, name] of groups) {
+        const items = sorted([...locations.values()].filter((place) => place.group === code));
+        const box = element('details', 'region-group');
+        box.open = items.length > 0;
+        box.append(element('summary', '', name));
+        const entries = element('div', 'region-places');
+        for (const place of items) {
+          const entry = button(place.name, 'place-button', () => showPosts(place, true));
+          if (place.context) entry.append(element('small', '', place.context));
+          entries.append(entry);
+        }
+        if (!items.length) entries.append(element('p', 'region-empty', '暂无收录地区'));
+        box.append(entries);
+        column.append(box);
+      }
+      return column;
+    }
+
+    const overseas = CONTINENTS.filter(({ id }) => id !== 'OC' || [...locations.values()].some((place) => place.group === id));
+    listView.replaceChildren(makeGroups('国内', DOMESTIC_GROUPS.map((name) => [name, name])), makeGroups('国外', overseas.map(({ id, name }) => [id, name])));
+    showUnplaced(listView);
+  }
+
+  showMode();
+  try {
+    world = await mapJson('world');
+    showMode();
+  } catch {
+    mapView.replaceChildren(element('p', 'notice', '暂时无法读取世界地图，请刷新页面重试。'));
+    listView.replaceChildren(element('p', 'notice', '暂时无法读取地区，请刷新页面重试。'));
+  }
+}
