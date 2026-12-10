@@ -123,12 +123,27 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 .mode-toggle { display: grid; place-content: center; justify-items: center; gap: .06rem; width: 3.45rem; height: 3.45rem; border: 0; border-radius: 50%; background: #334b34; color: white; box-shadow: 0 4px 14px #25342838; cursor: pointer; font-size: .75rem; font-weight: 750; }
 .mode-toggle:hover { background: #415d3f; }
 .mode-icon { font-size: 1.12rem; line-height: 1; }
+.mode-drawer { position: fixed; inset: 0 auto 0 0; width: min(19rem, calc(100vw - 2.5rem)); height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow-y: auto; border: 0; border-right: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 1.25rem; box-shadow: 6px 0 30px #25342824; }
+.mode-drawer[open] { animation: drawer-enter .22s ease-out; }
+.mode-drawer::backdrop { background: #25282060; }
+.mode-drawer-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1.3rem; }
+.mode-drawer-header h2 { font-size: 1.2rem; }
+.mode-drawer-close, .mode-choice { border: 1px solid var(--line); border-radius: .58rem; background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+.mode-drawer-close { padding: .45rem .65rem; }
+.mode-drawer-nav { display: grid; gap: .65rem; }
+.mode-choice { text-align: left; padding: .75rem .85rem; }
+.mode-drawer-close:hover, .mode-choice:hover, .mode-choice[aria-pressed='true'] { background: #eaf0e5; border-color: #c6d2be; color: var(--green); }
+@keyframes drawer-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 .region-browser [hidden] { display: none; }
 .map-view { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .map-crumbs { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding: .8rem 1rem; font-size: .87rem; }
 .crumb-divider { color: #8b8c7c; }
 .map-crumbs button { border: none; padding: .15rem 0; color: var(--accent-deep); background: none; cursor: pointer; font-weight: 700; }
 .map-crumbs [aria-current] { color: var(--muted); }
+.map-stage { position: relative; }
+.map-back { position: absolute; top: .75rem; left: .75rem; min-height: 2.5rem; padding: .5rem .75rem; border: 1px solid #c7d2bf; border-radius: .55rem; background: var(--card); color: var(--green); font-size: .87rem; font-weight: 750; cursor: pointer; }
+.map-back:hover:not(:disabled) { background: #f4f6ef; }
+.map-back:disabled { color: var(--muted); cursor: default; opacity: .65; }
 .atlas-canvas { display: block; width: 100%; height: clamp(19rem, 49vw, 33rem); background: #e8eee7; cursor: crosshair; }
 .map-controls { display: grid; gap: .65rem; padding: .9rem 1rem; }
 .atlas-select { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; font-size: .94rem; font-weight: 700; }
@@ -141,6 +156,13 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 .region-group:last-child { border-bottom: 0; }
 .region-group summary { padding: .65rem .1rem; cursor: pointer; font-weight: 750; }
 .region-places { display: flex; gap: .55rem; flex-wrap: wrap; padding-bottom: .7rem; }
+.province-entries { display: grid; gap: .5rem; padding: 0 0 .75rem .85rem; }
+.province-panel { padding-inline: .75rem; border-radius: .55rem; background: #f5f2e9; }
+.province-panel > summary { padding-block: .5rem; }
+.city-entries { padding-left: .75rem; align-items: start; }
+.city-panel > summary { padding: .48rem .65rem; border: 1px solid #daddcf; border-radius: .55rem; background: #f0f2e9; }
+.city-panel[open] { width: 100%; }
+.city-panel .region-places { padding: .5rem 0 0 .8rem; }
 .place-button { display: grid; justify-items: start; gap: .15rem; text-align: left; padding: .48rem .65rem; border: 1px solid #daddcf; border-radius: .55rem; background: #f0f2e9; color: var(--ink); font-weight: 700; cursor: pointer; }
 .place-button:hover { background: #e6ebdd; }
 .place-button small, .region-empty { color: var(--muted); font-size: .84rem; font-weight: 500; }
@@ -177,4 +199,5 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  .mode-drawer[open] { animation: none; }
 }

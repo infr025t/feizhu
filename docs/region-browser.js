@@ -20,6 +20,16 @@ function sorted(items) {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
 }
 
+function groupPlaces(places, key) {
+  const groups = new Map();
+  for (const place of places) {
+    const id = place[key];
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(place);
+  }
+  return [...groups.values()];
+}
+
 function embeddedCities(data, regions, country) {
   const cities = new Map(data.cities.map((city) => [city.id, city]));
   for (const { place } of regions) {
@@ -160,9 +170,36 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   }
   const unplaced = sorted(regions.filter(({ place }) => !place));
   const dock = element('div', 'mode-dock');
+  const drawer = element('dialog', 'mode-drawer');
+  drawer.id = 'region-mode-drawer';
+  drawer.setAttribute('aria-labelledby', 'region-mode-title');
+  const drawerHeader = element('header', 'mode-drawer-header');
+  const drawerTitle = element('h2', '', '浏览方式');
+  drawerTitle.id = 'region-mode-title';
+  drawerHeader.append(drawerTitle, button('关闭', 'mode-drawer-close', () => drawer.close()));
+  const modeNav = element('nav', 'mode-drawer-nav');
+  modeNav.setAttribute('aria-label', '其他地区浏览方式');
+  const mapMode = button('世界地图', 'mode-choice', () => selectMode('map'));
+  const listMode = button('列表', 'mode-choice', () => selectMode('list'));
+  modeNav.append(mapMode, listMode);
+  drawer.append(drawerHeader, modeNav);
   const toggle = button('', 'mode-toggle', () => {
-    mode = mode === 'map' ? 'list' : 'map';
-    showMode();
+    drawer.showModal();
+    toggle.setAttribute('aria-expanded', 'true');
+    (mode === 'map' ? mapMode : listMode).focus();
+  });
+  const menuIcon = element('span', 'mode-icon', '☰');
+  menuIcon.setAttribute('aria-hidden', 'true');
+  toggle.append(menuIcon, element('span', '', '导航'));
+  toggle.setAttribute('aria-label', '打开浏览导航');
+  toggle.setAttribute('aria-haspopup', 'dialog');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', drawer.id);
+  drawer.addEventListener('close', () => toggle.setAttribute('aria-expanded', 'false'));
+  drawer.addEventListener('click', (event) => {
+    if (event.target !== drawer) return;
+    const bounds = drawer.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) drawer.close();
   });
   dock.append(toggle);
   section.prepend(dock);
@@ -173,22 +210,36 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   const controls = element('div', 'map-controls');
   const canvas = element('canvas', 'atlas-canvas');
   canvas.setAttribute('aria-label', '可通过地图或下方的选单选择地区');
+  const mapStage = element('div', 'map-stage');
+  const backButton = button('返回上一级', 'map-back', () => {
+    trail.pop();
+    renderMap();
+    if (!trail.length) crumbs.querySelector('button')?.focus();
+  });
+  backButton.disabled = true;
+  mapStage.append(canvas, backButton);
   const feed = element('div', 'posts-region');
-  mapView.append(crumbs, canvas, controls);
+  mapView.append(crumbs, mapStage, controls);
   const listView = element('section', 'geographic-list');
   browser.append(mapView, listView, feed);
-  section.append(browser);
+  section.append(browser, drawer);
   const countryCache = new Map();
   let trail = [];
   let mode = 'map';
   let renderId = 0;
   let world;
 
+  function selectMode(next) {
+    drawer.close();
+    if (next === mode) return;
+    mode = next;
+    showMode();
+  }
+
   function showMode() {
     const listActive = mode === 'list';
-    toggle.replaceChildren(element('span', 'mode-icon', listActive ? '◎' : '☰'), element('span', '', listActive ? '地图' : '列表'));
-    toggle.setAttribute('aria-label', listActive ? '切换到世界地图' : '切换到地区列表');
-    toggle.title = toggle.getAttribute('aria-label');
+    mapMode.setAttribute('aria-pressed', String(!listActive));
+    listMode.setAttribute('aria-pressed', String(listActive));
     mapView.hidden = listActive;
     listView.hidden = !listActive;
     feed.replaceChildren();
@@ -245,6 +296,8 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
 
   async function renderMap(focusPosts = false) {
     const update = ++renderId;
+    backButton.disabled = !trail.length;
+    canvas.onclick = null;
     renderCrumbs();
     controls.replaceChildren();
     feed.replaceChildren();
@@ -329,8 +382,8 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
           const nation = countries.get(country);
           const name = zone ? `${city.name} · ${zone.name}` : city.name;
           locations.set(`${country}/${city.id}/${place.zone ?? ''}`, {
-            ...place, name, group: country === 'CHN' ? domesticGroup(division) : nation?.continent,
-            context: country === 'CHN' ? division : nation?.name,
+            ...place, name, division: city.division, divisionName: division, cityName: city.name, zoneName: zone?.name,
+            group: country === 'CHN' ? domesticGroup(division) : nation?.continent, countryName: nation?.name,
           });
         }
       }
@@ -341,29 +394,65 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     }
     if (mode !== 'list') return;
 
-    function makeGroups(heading, groups) {
+    function placeEntry(place, label = place.name) {
+      return button(label, 'place-button', () => showPosts(place, true));
+    }
+
+    function provinceEntries(places) {
+      const entries = element('div', 'province-entries');
+      for (const province of groupPlaces(places, 'division')) {
+        const panel = element('details', 'province-panel');
+        panel.append(element('summary', '', province[0].divisionName));
+        const cities = element('div', 'region-places city-entries');
+        for (const city of groupPlaces(province, 'city')) {
+          const [place] = city;
+          if (!city.some(({ zone }) => zone)) {
+            cities.append(placeEntry(place, place.cityName));
+            continue;
+          }
+          const cityPanel = element('details', 'city-panel');
+          cityPanel.append(element('summary', '', place.cityName));
+          const zones = element('div', 'region-places');
+          zones.append(...city.map((entry) => placeEntry(entry, entry.zoneName ?? entry.name)));
+          cityPanel.append(zones);
+          cities.append(cityPanel);
+        }
+        panel.append(cities);
+        entries.append(panel);
+      }
+      return entries;
+    }
+
+    function makeGroups(heading, groups, domestic = false) {
       const column = element('div', 'region-column');
       column.append(element('h2', '', heading));
       for (const [code, name] of groups) {
-        const items = sorted([...locations.values()].filter((place) => place.group === code));
+        const places = [...locations.values()].filter((place) => place.group === code);
+        const items = domestic
+          ? places.sort((a, b) => a.divisionName.localeCompare(b.divisionName, 'zh-CN') || a.cityName.localeCompare(b.cityName, 'zh-CN'))
+          : sorted(places);
         const box = element('details', 'region-group');
         box.open = items.length > 0;
         box.append(element('summary', '', name));
-        const entries = element('div', 'region-places');
-        for (const place of items) {
-          const entry = button(place.name, 'place-button', () => showPosts(place, true));
-          if (place.context) entry.append(element('small', '', place.context));
-          entries.append(entry);
+        if (domestic && items.length) {
+          box.append(provinceEntries(items));
+        } else {
+          const entries = element('div', 'region-places');
+          for (const place of items) {
+            const entry = placeEntry(place);
+            if (place.countryName) entry.append(element('small', '', place.countryName));
+            entries.append(entry);
+          }
+          if (!items.length) entries.append(element('p', 'region-empty', '暂无收录地区'));
+          box.append(entries);
         }
-        if (!items.length) entries.append(element('p', 'region-empty', '暂无收录地区'));
-        box.append(entries);
         column.append(box);
       }
       return column;
     }
 
     const overseas = CONTINENTS.filter(({ id }) => id !== 'OC' || [...locations.values()].some((place) => place.group === id));
-    listView.replaceChildren(makeGroups('国内', DOMESTIC_GROUPS.map((name) => [name, name])), makeGroups('国外', overseas.map(({ id, name }) => [id, name])));
+    listView.replaceChildren(makeGroups('国内', DOMESTIC_GROUPS.map((name) => [name, name]), true), makeGroups('国外', overseas.map(({ id, name }) => [id, name])));
     showUnplaced(listView);
   }
 
