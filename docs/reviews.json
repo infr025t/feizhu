@@ -274,5 +274,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/400b27647c28a3fdc8e8ded50701fa9bd3d393875aa7defe15231e63bee29c36.webp"
+  },
+  {
+    "id": "55aaaf4d-65e9-4f09-ab86-33d5b5779309",
+    "createdAt": "2026-12-10T16:41:26.861Z",
+    "restaurant": "8号食堂1楼滑蛋饭",
+    "location": "8号食堂",
+    "body": "怎么说呢，我最开始入学的时候挺喜欢他们家店的，但是貌似近些时日有点下滑了。不过总而言之性价比不错，较为推荐。",
+    "rating": 7.8,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/cf9b3d5eb9444f240d427eaf9b7c32ca0e5f5a08f89240ceb6fd754b0737b188.webp"
   }
 ]
