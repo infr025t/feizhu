@@ -78,5 +78,19 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/ec61c833b0e24e9e227c4014879acba3756bb982dfb1077f7ce7b7e00f31754f.webp"
+  },
+  {
+    "id": "f95b60c6-31b1-48d1-91ec-4e94e117883f",
+    "createdAt": "2026-12-10T15:39:51.271Z",
+    "restaurant": "林记正宗隆江猪脚饭",
+    "location": "大墩村",
+    "body": "无功无过，很朴实的猪脚饭。推荐。\n\n暂时没找到他们家外卖\n\n他们家看着挺干净的，但是台面稍微有点油腻，不过这是快餐店通病可以理解。另外就是他们家那个温度有点小高了",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/e57fad6a9e189f3500def84d673df75170279b4245fcfcd9b2356a8fc7a2b8bb.webp"
   }
 ]
