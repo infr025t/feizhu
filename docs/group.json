@@ -1,3 +1,6 @@
 {
-  "qr": null
+  "qr": "./assets/qq-qr.jpg",
+  "name": "黎安大学城肥猪俱乐部",
+  "number": "1137311146",
+  "crop": { "width": 1156, "height": 2055, "left": 139, "top": 631, "size": 878 }
 }

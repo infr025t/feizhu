@@ -51,6 +51,12 @@ function element(tag, className, value) {
   return node;
 }
 
+function versionedAsset(relativePath) {
+  const asset = new URL(relativePath, import.meta.url);
+  asset.search = new URL(import.meta.url).search;
+  return asset.href;
+}
+
 async function getJson(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error('请求失败');
@@ -307,10 +313,8 @@ async function regionsPage() {
   notice(loading, '正在加载地区…');
   section.append(loading);
   try {
-    const browserModule = new URL('./region-browser.js', import.meta.url);
-    browserModule.search = new URL(import.meta.url).search;
     const [{ mountRegionBrowser }, reviews, registered] = await Promise.all([
-      import(browserModule.href), getReviews(), getJson('./regions.json').catch(() => []),
+      import(versionedAsset('./region-browser.js')), getReviews(), getJson('./regions.json').catch(() => []),
     ]);
     loading.remove();
     await mountRegionBrowser(section, { reviews, registered, renderPosts: renderPostFeed });
@@ -345,12 +349,28 @@ async function group() {
   section.append(card);
   notice(card, '正在加载 QQ 群二维码…');
   try {
-    const { qr } = await getJson('./group.json');
+    const { qr, name, number, crop } = await getJson(versionedAsset('./group.json'));
     if (!qr) return notice(card, 'QQ 群二维码待添加。');
     const image = element('img', 'qr-image');
     image.src = qr;
-    image.alt = '肥猪俱乐部 QQ 群二维码';
-    card.replaceChildren(image, element('p', '', '打开 QQ 扫码入群。'));
+    image.alt = `${name || '肥猪俱乐部'} QQ 群二维码`;
+    const frame = element('a', 'group-qr-frame');
+    frame.href = qr;
+    frame.target = '_blank';
+    frame.rel = 'noopener';
+    if (crop?.size > 0 && crop.left >= 0 && crop.top >= 0 && crop.left + crop.size <= crop.width && crop.top + crop.size <= crop.height) {
+      frame.classList.add('is-cropped');
+      frame.style.setProperty('--qr-width', `${100 * crop.width / crop.size}%`);
+      frame.style.setProperty('--qr-left', `${-100 * crop.left / crop.size}%`);
+      frame.style.setProperty('--qr-top', `${-100 * crop.top / crop.size}%`);
+      image.width = crop.width;
+      image.height = crop.height;
+    }
+    frame.append(image);
+    const header = element('div', 'group-card-header');
+    header.append(element('h2', '', name || '肥猪俱乐部 QQ 群'));
+    if (number) header.append(element('p', 'group-number', `QQ群号 ${number}`));
+    card.replaceChildren(header, frame, element('p', 'group-hint', '打开 QQ 扫码入群。点击二维码可查看原图。'));
   } catch {
     notice(card, '暂时无法加载二维码，请刷新页面重试。');
   }

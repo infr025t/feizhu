@@ -147,9 +147,16 @@ p, h1, h2 { margin: 0; }
 .latest .notice { padding-left: 0; border: 0; }
 .review-list > .notice { grid-column: 1 / -1; }
 select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25rem .75rem .85rem; color: var(--ink); border: 1px solid var(--line); border-radius: .64rem; background-color: var(--card); background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 51%, calc(100% - 12px) 51%; background-size: 5px 5px; background-repeat: no-repeat; }
-.group-card { width: min(100%, 23rem); }
-.group-card:has(img) { padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); text-align: center; }
-.qr-image { display: block; width: min(100%, 15rem); height: auto; margin: 0 auto 1rem; }
+.group-card { width: min(100%, 25rem); }
+.group-card:has(img) { padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); text-align: center; }
+.group-card-header { display: grid; gap: .35rem; margin-bottom: 1rem; }
+.group-card-header h2 { font-size: clamp(1.15rem, 4vw, 1.45rem); }
+.group-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.group-qr-frame { display: block; width: min(100%, 20rem); margin: 0 auto 1rem; border-radius: .8rem; overflow: hidden; background: #242424; }
+.qr-image { display: block; width: 100%; height: auto; }
+.group-qr-frame.is-cropped { position: relative; aspect-ratio: 1; }
+.group-qr-frame.is-cropped .qr-image { position: absolute; inset: var(--qr-top) auto auto var(--qr-left); width: var(--qr-width); max-width: none; }
+.group-hint { font-size: .9rem; color: var(--muted); line-height: 1.7; }
 
 .draw-page { max-width: 48rem; text-align: center; }
 .draw-panel { padding: clamp(1.2rem, 5vw, 2.8rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
