@@ -218,5 +218,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/6e46601e659cc4d07f650b7aac26bb2cf6b9f8d7675123b2c24f761cfc8a4896.webp"
+  },
+  {
+    "id": "00bf5ed9-9dce-4fcb-9030-f2de628db9f2",
+    "createdAt": "2026-12-10T16:31:17.781Z",
+    "restaurant": "洛奇汉堡",
+    "location": "大墩村",
+    "body": "味道相当不错，他们家我目前还没踩过雷，价格也不贵。推荐他们家的薯条。",
+    "rating": 8.7,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/fb6ef0033ef5185815f21256f8cc1a69d2ecbf68c94b8d31e68efe85eab22364.webp"
   }
 ]
