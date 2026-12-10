@@ -252,9 +252,9 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 .sort-options { position: absolute; z-index: 3; top: calc(100% + .38rem); right: 0; display: grid; padding: .32rem; min-width: max-content; box-shadow: 0 5px 16px #18201825; }
 .sort-options .sort-option { padding: .5rem .7rem; text-align: left; border-radius: .4rem; }
 .post-sort button:hover, .sort-option[aria-pressed='true'] { background: var(--soft); }
-.review-feed { display: grid; gap: 1rem; max-width: 49rem; }
-.list-mode .review-feed { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: var(--region-gap); }
+.review-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--region-gap); }
 .review-feed > .notice { grid-column: 1 / -1; }
+.region-browser:not(.list-mode) .review-feed > .review:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .review-feed > .review { min-width: 0; padding: clamp(1rem, 4vw, 1.75rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .review-feed .post-image { max-height: min(39svh, 19rem); }
 
@@ -270,7 +270,7 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 }
 
 @media (max-width: 560px) {
-  .geographic-list, .list-mode .review-feed { grid-template-columns: 1fr; }
+  .geographic-list, .review-feed { grid-template-columns: 1fr; }
   .atlas-canvas { aspect-ratio: 1.25; max-height: 55svh; }
   .atlas-select { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
   .atlas-select select { width: 100%; }
