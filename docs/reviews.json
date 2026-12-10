@@ -132,8 +132,7 @@
     "region": "大学城",
     "example": false,
     "groupManaged": true,
-    "campusDelivery": true,
-    "image": "./assets/reviews/a39857e3312942d9d2c60110279512737c33c4aa8dd465d10efbce8fa320aa00.webp"
+    "campusDelivery": true
   },
   {
     "id": "dec969a9-5555-4523-a4ae-4c374b680469",
