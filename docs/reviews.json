@@ -260,5 +260,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/fe42b97b1935b6610fc460501851002047872bc9acc3e0e9f7733fe12223c885.webp"
+  },
+  {
+    "id": "f3527f13-65de-4fc8-a119-76e2cde695cb",
+    "createdAt": "2026-12-10T16:38:46.457Z",
+    "restaurant": "福安安老爸茶茶楼",
+    "location": "县城",
+    "body": "县城的一家茶楼，我觉得味道不错啊。就是那个西多士品控有点忽高忽低的，第一次吃的时候很好吃，第二次点很明显和第一次不一样了，内里是干巴的。不过瑕不掩瑜，还是挺推荐他们家。尤其推荐他们家的芒果肠粉，粉皮是椰奶冻里面包着芒果丁，吃着很好吃！",
+    "rating": 8,
+    "ratingScale": 10,
+    "region": "陵水（大学城外）",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/400b27647c28a3fdc8e8ded50701fa9bd3d393875aa7defe15231e63bee29c36.webp"
   }
 ]
