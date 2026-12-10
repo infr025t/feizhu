@@ -1,6 +1,7 @@
 import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, regionName, selectPosts } from './geography.js';
 
 const levels = { continent: '选择洲', country: '选择国家或地区', division: '选择省级行政区或直达城市', city: '选择城市', zone: '选择陵水分区' };
+const nightContinents = { AS: '#506a48', AF: '#796047', EU: '#655772', SA: '#75623e', NA: '#476448', OC: '#805d52' };
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -74,12 +75,16 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     const [left, bottom, right, top] = bounds;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const colors = dark
+      ? { water: '#202c28', border: '#99a996', active: '#64805b', inactive: '#354839', division: '#627759', land: '#394238', marker: '#ffad92', dot: '#c3d5b2', text: '#f5eedc', halo: '#202c28' }
+      : { water: '#e8eee7', border: '#faf8ef', active: '#a3b78c', inactive: '#ccd6c5', division: '#a8ba93', land: '#dce2d7', marker: '#af5039', dot: '#586f55', text: '#283929', halo: '#f5f4e9' };
     const middle = (left + right) / 2;
     const pixels = Math.min((canvas.width - 36 * scale) / (right - left), (canvas.height - 28 * scale) / (top - bottom));
     const project = ([x, y]) => [canvas.width / 2 + (longitudeNear(x, middle) - middle) * pixels, canvas.height / 2 - (y - (top + bottom) / 2) * pixels];
     const active = new Map(shapes.map(({ id, type }) => [id, type]));
     hitAreas = [];
-    context.fillStyle = '#e8eee7';
+    context.fillStyle = colors.water;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.lineJoin = 'round';
 
@@ -105,7 +110,7 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
     function paintShape(shape, color, target) {
       const path = pathFor(shape);
       context.fillStyle = color;
-      context.strokeStyle = '#faf8ef';
+      context.strokeStyle = colors.border;
       context.lineWidth = .75 * scale;
       context.fill(path, 'evenodd');
       context.stroke(path);
@@ -118,11 +123,12 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
       const isWorld = !selected;
       const isActive = active.get(country.id) === 'country' || country.id === selected?.id;
       const target = isWorld && continent ? { ...continent, type: 'continent' } : active.has(country.id) ? { ...country, type: 'country' } : null;
-      const color = isWorld ? continent?.color ?? '#dce2d7' : isActive ? '#a3b78c' : '#ccd6c5';
+      const continentColor = dark ? nightContinents[country.continent] : continent?.color;
+      const color = isWorld ? continentColor ?? colors.land : isActive ? colors.active : colors.inactive;
       paintShape(country.shape, color, target);
     }
     for (const shape of shapes.filter((item) => item.type === 'division')) {
-      paintShape(shape.shape, '#a8ba93', shape);
+      paintShape(shape.shape, colors.division, shape);
     }
 
     for (const mark of markers) {
@@ -133,16 +139,16 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
       if (mark.clickable !== false) hitAreas.push({ path, target: mark });
       context.beginPath();
       context.arc(x, y, (mark.label ? 4.6 : 2.6) * scale, 0, Math.PI * 2);
-      context.fillStyle = mark.label ? '#af5039' : '#586f55';
+      context.fillStyle = mark.label ? colors.marker : colors.dot;
       context.fill();
       if (!mark.label) continue;
       context.font = `600 ${Math.round(13 * scale)}px system-ui, sans-serif`;
       context.textAlign = x > canvas.width * .8 ? 'right' : 'left';
       const offset = (context.textAlign === 'right' ? -9 : 9) * scale;
       context.lineWidth = 3 * scale;
-      context.strokeStyle = '#f5f4e9';
+      context.strokeStyle = colors.halo;
       context.strokeText(mark.name, x + offset, y + 4 * scale);
-      context.fillStyle = '#283929';
+      context.fillStyle = colors.text;
       context.fillText(mark.name, x + offset, y + 4 * scale);
     }
   }
@@ -157,6 +163,7 @@ function drawMap(canvas, world, shapes, markers, bounds, selected, choose) {
   canvas._mapObserver = new ResizeObserver(paint);
   canvas._mapObserver.observe(canvas);
   paint();
+  return paint;
 }
 
 export async function mountRegionBrowser(section, { reviews, registered, renderPosts }) {
@@ -219,15 +226,20 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   backButton.disabled = true;
   mapStage.append(canvas, backButton);
   const feed = element('div', 'posts-region');
+  const allPosts = element('div', 'posts-region all-posts');
+  allPosts.hidden = true;
+  renderPosts(allPosts, '所有帖子', reviews, { all: true });
   mapView.append(crumbs, mapStage, controls);
   const listView = element('section', 'geographic-list');
-  browser.append(mapView, listView, feed);
+  browser.append(mapView, listView, feed, allPosts);
   section.append(browser, drawer);
   const countryCache = new Map();
   let trail = [];
   let mode = 'map';
   let renderId = 0;
   let world;
+  let repaintMap;
+  document.addEventListener('feizhu-theme-change', () => repaintMap?.());
 
   function selectMode(next) {
     drawer.close();
@@ -240,8 +252,10 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     const listActive = mode === 'list';
     mapMode.setAttribute('aria-pressed', String(!listActive));
     listMode.setAttribute('aria-pressed', String(listActive));
+    browser.classList.toggle('list-mode', listActive);
     mapView.hidden = listActive;
     listView.hidden = !listActive;
+    allPosts.hidden = !listActive;
     feed.replaceChildren();
     if (listActive) renderList();
     else if (world) renderMap();
@@ -258,7 +272,11 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   }
 
   function showPosts(leaf, scroll = false) {
-    renderPosts(feed, leaf.name, selectPosts(reviews, regions, leaf));
+    const close = mode === 'list' ? () => {
+      feed.replaceChildren();
+      allPosts.querySelector('h2')?.focus({ preventScroll: false });
+    } : undefined;
+    renderPosts(feed, leaf.name, selectPosts(reviews, regions, leaf), { close });
     if (scroll) feed.querySelector('h2')?.focus({ preventScroll: false });
   }
 
@@ -348,7 +366,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       markers = markers.map((item) => ({ ...item, label: item.label || active.has(item.city) || markers.length <= 3 }));
     }
 
-    drawMap(canvas, world, shapes, markers, bounds, current, choose);
+    repaintMap = drawMap(canvas, world, shapes, markers, bounds, current, choose);
     if (!choices.length) {
       if (current?.type === 'country' || current?.type === 'division') controls.append(element('p', 'notice atlas-empty', '暂无城市地图数据。'));
       return;

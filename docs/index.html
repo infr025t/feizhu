@@ -6,8 +6,13 @@
   <meta name="theme-color" content="#faf7ef">
   <meta name="description" content="肥猪俱乐部，记录黎安大学城周边和其他城市的餐厅评价。">
   <title>肥猪俱乐部webpage</title>
-  <link rel="stylesheet" href="./styles.css?v=bc14e6f">
-  <script type="module" src="./app.js?v=bc14e6f"></script>
+  <script>
+    try {
+      if (localStorage.getItem('feizhu-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=20261210-2">
+  <script type="module" src="./app.js?v=20261210-2"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
@@ -20,7 +25,10 @@
         <a href="./?view=packaged">预包装食品</a>
         <a href="./?view=group">群聊入口</a>
       </div>
-      <a class="draw-link" href="./?view=today"><span class="dice" aria-hidden="true"></span><span>今天吃什么</span></a>
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" aria-label="切换到夜间模式" title="切换到夜间模式"><span aria-hidden="true">☾</span></button>
+        <a class="draw-link" href="./?view=today"><span class="dice" aria-hidden="true"></span><span>今天吃什么</span></a>
+      </div>
     </nav>
   </header>
   <main id="main" tabindex="-1"></main>

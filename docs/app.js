@@ -8,6 +8,7 @@ const view = params.get('view');
 const reviewId = params.get('review');
 const page = view ? `./?view=${view}` : './';
 const navigation = document.querySelectorAll('.nav a');
+const postDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
 const titles = {
   university: '大学城评价',
   regions: '其他地区',
@@ -18,6 +19,29 @@ const titles = {
 
 for (const link of navigation) {
   if (reviewId === null && link.getAttribute('href') === page) link.setAttribute('aria-current', 'page');
+}
+
+const themeButton = document.querySelector('.theme-toggle');
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+function updateThemeButton() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const action = dark ? '切换到日间模式' : '切换到夜间模式';
+  themeButton.firstElementChild.textContent = dark ? '☀' : '☾';
+  themeButton.setAttribute('aria-label', action);
+  themeButton.title = action;
+  themeMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+}
+
+if (themeButton) {
+  themeButton.addEventListener('click', () => {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('feizhu-theme', theme); } catch {}
+    updateThemeButton();
+    document.dispatchEvent(new Event('feizhu-theme-change'));
+  });
+  updateThemeButton();
 }
 
 function element(tag, className, value) {
@@ -66,7 +90,7 @@ function ratingBox(rating) {
   return row;
 }
 
-function reviewCard(review, { preview = false, detail = false, fullText = detail } = {}) {
+function reviewCard(review, { preview = false, detail = false, fullText = detail, showDate = false } = {}) {
   const article = element('article', detail ? 'review detail' : 'review');
   const headline = element('div', 'review-head');
   const meta = element('div', 'review-location');
@@ -74,6 +98,11 @@ function reviewCard(review, { preview = false, detail = false, fullText = detail
   pin.setAttribute('aria-hidden', 'true');
   meta.append(pin, element('span', '', review.location));
   if (review.example) meta.append(element('span', 'sample', '示例评价'));
+  if (showDate) {
+    const date = element('time', 'review-date', postDate.format(new Date(review.createdAt)));
+    date.dateTime = review.createdAt;
+    meta.append(date);
+  }
   headline.append(meta, element(detail ? 'h1' : 'h2', 'restaurant', review.restaurant));
   const copy = element('div', 'review-copy');
   copy.append(element('p', fullText ? 'full-text' : 'preview-text', review.body));
@@ -156,6 +185,121 @@ async function universityListings() {
   }
 }
 
+const postSortOptions = [
+  { key: 'rating', label: '按评分排序', ascending: '低分优先', descending: '高分优先' },
+  { key: 'published', label: '按发布时间排序', ascending: '最早优先', descending: '最新优先' },
+];
+
+function postSortControl(ordering, updatePosts) {
+  const control = element('div', 'post-sort');
+  const direction = element('button', 'sort-direction');
+  const caret = element('button', 'sort-toggle');
+  direction.type = caret.type = 'button';
+  const glyph = element('span', 'sort-caret', '^');
+  glyph.setAttribute('aria-hidden', 'true');
+  caret.append(glyph);
+  caret.setAttribute('aria-label', '选择排序方式');
+  caret.setAttribute('aria-controls', 'post-sort-options');
+  const menu = element('div', 'sort-options');
+  menu.id = 'post-sort-options';
+  const options = postSortOptions.map((option) => {
+    const choice = element('button', 'sort-option', option.label);
+    choice.type = 'button';
+    choice.addEventListener('click', () => {
+      ordering.key = option.key;
+      setOpen(false);
+      updateLabel();
+      updatePosts();
+      caret.focus();
+    });
+    return choice;
+  });
+
+  function setOpen(open) {
+    menu.hidden = !open;
+    caret.setAttribute('aria-expanded', String(open));
+  }
+
+  function updateLabel() {
+    const option = postSortOptions.find(({ key }) => key === ordering.key);
+    const order = ordering.ascending ? option.ascending : option.descending;
+    direction.replaceChildren(element('span', '', option.label), element('small', '', order));
+    direction.title = '切换正序和倒序';
+    options.forEach((choice, index) => choice.setAttribute('aria-pressed', String(postSortOptions[index].key === ordering.key)));
+  }
+
+  direction.addEventListener('click', () => {
+    ordering.ascending = !ordering.ascending;
+    setOpen(false);
+    updateLabel();
+    updatePosts();
+  });
+  caret.addEventListener('click', () => setOpen(menu.hidden));
+  control.addEventListener('focusout', ({ relatedTarget }) => {
+    if (!control.contains(relatedTarget)) setOpen(false);
+  });
+  control.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      setOpen(false);
+      caret.focus();
+    }
+  });
+  menu.append(...options);
+  control.append(direction, caret, menu);
+  setOpen(false);
+  updateLabel();
+  return control;
+}
+
+function renderPostFeed(container, title, entries, { all = false, close } = {}) {
+  const header = element('div', 'post-feed-header');
+  const heading = element('h2', '', title);
+  heading.tabIndex = -1;
+  header.append(heading);
+
+  const label = element('label', 'post-search', all ? '搜索所有帖子' : '搜索当前地区帖子');
+  const input = element('input');
+  input.type = 'search';
+  input.placeholder = '餐厅、地点或评价内容';
+  label.append(input);
+  const status = element('p', 'visually-hidden');
+  status.setAttribute('role', 'status');
+  const posts = element('div', 'review-feed');
+  const searchable = entries.map((review) => ({
+    review,
+    published: Date.parse(review.createdAt),
+    text: [review.restaurant, review.region, review.location, review.body].join(' ').normalize('NFKC').toLowerCase(),
+  }));
+  const ordering = { key: 'published', ascending: false };
+
+  function updatePosts() {
+    const query = input.value.normalize('NFKC').trim().toLowerCase();
+    const terms = query ? query.split(/\s+/) : [];
+    const matches = searchable.filter(({ text }) => terms.every((term) => text.includes(term)));
+    if (all) {
+      const sign = ordering.ascending ? 1 : -1;
+      matches.sort((a, b) => {
+        const difference = ordering.key === 'rating' ? a.review.rating - b.review.rating : a.published - b.published;
+        return sign * difference || b.published - a.published;
+      });
+    }
+    status.textContent = `显示 ${matches.length} 条帖子`;
+    if (matches.length) posts.replaceChildren(...matches.map(({ review }) => reviewCard(review, { fullText: true, showDate: true })));
+    else notice(posts, terms.length ? '未找到符合条件的帖子。' : all ? '还没有发布评价。' : '该地区还没有发布评价。');
+  }
+
+  if (all) header.append(postSortControl(ordering, updatePosts));
+  else if (close) {
+    const dismiss = element('button', 'post-feed-close', '返回所有帖子');
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', close);
+    header.append(dismiss);
+  }
+  input.addEventListener('input', updatePosts);
+  container.replaceChildren(header, label, status, posts);
+  updatePosts();
+}
+
 async function regionsPage() {
   const section = subpage(titles[view]);
   section.classList.add('regions-page');
@@ -169,17 +313,7 @@ async function regionsPage() {
       import(browserModule.href), getReviews(), getJson('./regions.json').catch(() => []),
     ]);
     loading.remove();
-    await mountRegionBrowser(section, {
-      reviews, registered,
-      renderPosts(container, title, entries) {
-        const heading = element('h2', '', title);
-        heading.tabIndex = -1;
-        const posts = element('div', 'review-feed');
-        if (entries.length) posts.append(...entries.map((review) => reviewCard(review, { fullText: true })));
-        else notice(posts, '该地区还没有发布评价。');
-        container.replaceChildren(heading, posts);
-      },
-    });
+    await mountRegionBrowser(section, { reviews, registered, renderPosts: renderPostFeed });
   } catch {
     if (!loading.isConnected) section.append(loading);
     notice(loading, '暂时无法读取地区，请刷新页面重试。');
