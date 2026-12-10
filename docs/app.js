@@ -163,8 +163,10 @@ async function regionsPage() {
   notice(loading, '正在加载地区…');
   section.append(loading);
   try {
+    const browserModule = new URL('./region-browser.js', import.meta.url);
+    browserModule.search = new URL(import.meta.url).search;
     const [{ mountRegionBrowser }, reviews, registered] = await Promise.all([
-      import('./region-browser.js'), getReviews(), getJson('./regions.json').catch(() => []),
+      import(browserModule.href), getReviews(), getJson('./regions.json').catch(() => []),
     ]);
     loading.remove();
     await mountRegionBrowser(section, {
