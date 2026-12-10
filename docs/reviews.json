@@ -204,5 +204,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/445c1d3547370110c31305792525ab833144a2b14d48687912419ac1b58f65a4.webp"
+  },
+  {
+    "id": "cb75375f-eeb4-4ec7-b221-447cfe234fac",
+    "createdAt": "2026-12-10T16:29:35.594Z",
+    "restaurant": "苦味鲜",
+    "location": "大墩村",
+    "body": "很不错的一家店，适合聚餐。东北菜味道可以的，分量比较多味道也挺好。推荐他们家锅包肉和京酱肉丝。",
+    "rating": 8.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/6e46601e659cc4d07f650b7aac26bb2cf6b9f8d7675123b2c24f761cfc8a4896.webp"
   }
 ]
