@@ -246,5 +246,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/59f5dc392beba831e1b6c7376522348e5a1147c11a7131efce0c844f0adcdc6d.webp"
+  },
+  {
+    "id": "e972ce8b-305a-4a01-9538-ebe23927a815",
+    "createdAt": "2026-12-10T16:36:01.219Z",
+    "restaurant": "生活三区港式茶餐厅",
+    "location": "生活三区",
+    "body": "是在亵渎港式茶餐厅。我点的滑蛋牛肉饭滑蛋和牛肉分开来的，而且牛肉太老。港奶还很明显能喝出来是用粉冲泡的，一来杯子内部都浓度不均，二来整杯饮料浓度偏淡。不推荐",
+    "rating": 6.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/fe42b97b1935b6610fc460501851002047872bc9acc3e0e9f7733fe12223c885.webp"
   }
 ]
