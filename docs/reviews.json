@@ -4,7 +4,8 @@
     "region": "大学城",
     "location": "陵水 · 黎安大学城",
     "restaurant": "黎安鸡饭铺",
-    "rating": 4.5,
+    "rating": 9.0,
+    "ratingScale": 10,
     "body": "午饭点去的，刚好赶上文昌鸡出锅。鸡皮薄，肉还带着汁，蘸一点酸桔辣椒就很好吃。鸡油饭比想象中清爽，米粒分明，趁热吃最香。\n\n店里座位不多，十二点过后要等一会儿。两个人去可以点半只鸡，添一份青菜分着吃，比各点一份套餐更划算。下次想试试店里午饭时供应的炖汤。（示例）",
     "createdAt": "2026-12-08T04:00:00.000Z",
     "example": true
@@ -14,7 +15,8 @@
     "region": "大学城",
     "location": "陵水 · 黎安大学城",
     "restaurant": "海边酸粉屋",
-    "rating": 4.2,
+    "rating": 8.4,
+    "ratingScale": 10,
     "body": "酸粉的酸味比较柔和，花生脆，配菜给得足。端上来就拌匀，粉还能保持一点弹性。辣椒可以另外加，第一次点可以先尝一口原味。（示例）",
     "createdAt": "2026-12-06T04:00:00.000Z",
     "example": true
@@ -24,7 +26,8 @@
     "region": "大学城",
     "location": "陵水 · 黎安大学城",
     "restaurant": "学苑饺子馆",
-    "rating": 3.7,
+    "rating": 7.4,
+    "ratingScale": 10,
     "body": "韭菜猪肉饺子是现煮的，皮稍厚，蘸醋吃刚好。午餐份量够，出餐也快。（示例）",
     "createdAt": "2026-12-04T04:00:00.000Z",
     "example": true
@@ -34,7 +37,8 @@
     "region": "海口",
     "location": "海口 · 骑楼老街",
     "restaurant": "老街清补凉",
-    "rating": 4.6,
+    "rating": 9.2,
+    "ratingScale": 10,
     "body": "椰奶底香，甜度比较轻，芋圆和西米的口感也很分明。走累了可以坐下休息一会儿。（示例）",
     "createdAt": "2026-12-02T07:30:00.000Z",
     "example": true
@@ -44,7 +48,8 @@
     "region": "海口",
     "location": "海口 · 美兰区",
     "restaurant": "东巷老爸茶",
-    "rating": 4.1,
+    "rating": 8.2,
+    "ratingScale": 10,
     "body": "下午去的时候蛋挞刚出炉，酥皮脆，奶茶可以选少糖。店里聊天的人多，挺热闹。（示例）",
     "createdAt": "2026-11-28T07:30:00.000Z",
     "example": true
@@ -54,7 +59,8 @@
     "region": "三亚",
     "location": "三亚 · 吉阳区",
     "restaurant": "椰林小厨房",
-    "rating": 4.3,
+    "rating": 8.6,
+    "ratingScale": 10,
     "body": "椰子锅的汤底清甜，建议先喝一小碗汤再下菜。鸡肉吃完再涮蔬菜，味道刚好。（示例）",
     "createdAt": "2026-11-23T09:00:00.000Z",
     "example": true

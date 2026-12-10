@@ -1,5 +1,6 @@
 import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate } from './draw.js';
 
+const MAX_RATING = 10;
 const main = document.querySelector('main');
 const params = new URLSearchParams(window.location.search);
 const view = params.get('view');
@@ -33,7 +34,16 @@ async function getJson(url) {
 
 async function getReviews() {
   const reviews = await getJson('./reviews.json');
-  return reviews.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return reviews
+    .map((review) => review.ratingScale === MAX_RATING ? review : { ...review, rating: review.rating * 2, ratingScale: MAX_RATING })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+async function getRegionCatalog() {
+  const [reviews, saved] = await Promise.all([getReviews(), getJson('./regions.json').catch(() => [])]);
+  const regions = new Set([...saved, ...reviews.map((review) => review.region)]);
+  regions.delete(UNIVERSITY);
+  return { reviews, regions: [...regions].sort((a, b) => a.localeCompare(b, 'zh-CN')) };
 }
 
 function reviewLink(review, label, className) {
@@ -44,13 +54,13 @@ function reviewLink(review, label, className) {
 
 function ratingBox(rating) {
   const row = element('div', 'rating');
-  row.setAttribute('aria-label', `评分 ${rating.toFixed(1)} 分，满分 5 分`);
+  row.setAttribute('aria-label', `评分 ${rating.toFixed(1)} 分，满分 ${MAX_RATING} 分`);
   const stars = element('span', 'stars', '★★★★★');
-  stars.style.setProperty('--fill', `${(rating / 5) * 100}%`);
+  stars.style.setProperty('--fill', `${(rating / MAX_RATING) * 100}%`);
   stars.setAttribute('aria-hidden', 'true');
   const number = element('span', 'rating-value');
   number.setAttribute('aria-hidden', 'true');
-  number.append(element('strong', '', rating.toFixed(1)), element('span', '', ' / 5'));
+  number.append(element('strong', '', rating.toFixed(1)), element('span', '', ` / ${MAX_RATING}`));
   row.append(stars, number);
   return row;
 }
@@ -120,27 +130,28 @@ async function home() {
 }
 
 async function listings(isUniversity) {
-  const section = subpage(titles[view], isUniversity ? '黎安国际教育创新实验区附近的餐厅评价。' : '按城市浏览餐厅评价。');
+  const section = subpage(titles[view], isUniversity ? '黎安国际教育创新实验区附近的餐厅评价。' : '按地区浏览餐厅评价。');
   const results = element('div', 'review-list');
   section.append(results);
   notice(results, '正在加载评价…');
   try {
-    const reviews = (await getReviews()).filter((review) => (review.region === UNIVERSITY) === isUniversity);
-    if (!reviews.length) return notice(results, '这里还没有发布评价。');
-    if (!isUniversity) {
-      const label = element('label', 'filter', '城市');
+    const { reviews, regions } = await getRegionCatalog();
+    const category = reviews.filter((review) => (review.region === UNIVERSITY) === isUniversity);
+    const show = (region) => {
+      const shown = region ? category.filter((review) => review.region === region) : category;
+      if (!shown.length) return notice(results, '这里还没有发布评价。');
+      results.replaceChildren(...shown.map((review) => reviewCard(review)));
+    };
+    if (!isUniversity && regions.length) {
+      const label = element('label', 'filter', '地区');
       const select = element('select');
-      const cities = [...new Set(reviews.map(({ region }) => region))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
-      select.add(new Option('全部城市', ''));
-      for (const city of cities) select.add(new Option(city, city));
+      select.add(new Option('全部地区', ''));
+      for (const region of regions) select.add(new Option(region, region));
       label.append(select);
       section.insertBefore(label, results);
-      select.addEventListener('change', () => {
-        const shown = select.value ? reviews.filter(({ region }) => region === select.value) : reviews;
-        results.replaceChildren(...shown.map((review) => reviewCard(review)));
-      });
+      select.addEventListener('change', () => show(select.value));
     }
-    results.replaceChildren(...reviews.map((review) => reviewCard(review)));
+    show('');
   } catch {
     notice(results, '暂时无法读取评价，请刷新页面重试。');
   }
@@ -206,10 +217,8 @@ async function today() {
   const buttonLabel = button.lastElementChild;
   const result = panel.querySelector('.draw-result');
   try {
-    const reviews = await getReviews();
-    const cities = [...new Set(reviews.map((review) => review.region))].filter((city) => city !== UNIVERSITY);
-    cities.sort((a, b) => a.localeCompare(b, 'zh-CN'));
-    for (const city of cities) region.add(new Option(city, city));
+    const { reviews, regions } = await getRegionCatalog();
+    for (const area of regions) region.add(new Option(area, area));
     region.disabled = false;
     const refresh = () => {
       const available = getRestaurants(reviews, region.value).length;
