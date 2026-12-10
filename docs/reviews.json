@@ -190,5 +190,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/f83f74515690c52e5889a2286683b41fe378b773f3dcd661bebc9d2d9c9ba1b0.webp"
+  },
+  {
+    "id": "f125576d-d6eb-4e45-8b28-6dbc19fc9bbd",
+    "createdAt": "2026-12-10T16:27:58.323Z",
+    "restaurant": "炒冰",
+    "location": "大墩村夜市",
+    "body": "不赖的，分量不错价格也低。海南全年都挺热的，吃上这样子一个十分舒服。",
+    "rating": 8,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/445c1d3547370110c31305792525ab833144a2b14d48687912419ac1b58f65a4.webp"
   }
 ]
