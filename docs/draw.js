@@ -1,10 +1,11 @@
 export const UNIVERSITY = '大学城';
+export const restaurantKey = (name) => name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 
 export function getRestaurants(reviews, region) {
   const groups = new Map();
   for (const review of reviews) {
     if (review.region !== region) continue;
-    const name = review.restaurant.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+    const name = restaurantKey(review.restaurant);
     const group = groups.get(name) ?? { review, total: 0, count: 0 };
     group.total += review.rating;
     group.count += 1;

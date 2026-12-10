@@ -1,10 +1,10 @@
-import { regionsPath, reviewsPath } from './github.js';
+import { regionsPath, reviewsPath } from './github.js?v=2';
 
 const university = '大学城';
 const exampleSuffix = /(?:（示例）)+$/;
 
 export function regionNames({ reviews, regions }) {
-  const names = new Set([university, ...regions.map((region) => region.name ?? region), ...reviews.map(({ region }) => region)]);
+  const names = new Set([university, ...regions.map((region) => region.name ?? region), ...reviews.filter(({ category }) => !category).map(({ region }) => region)]);
   names.delete(university);
   return [university, ...[...names].sort((a, b) => a.localeCompare(b, 'zh-CN'))];
 }
@@ -25,10 +25,16 @@ export function reviewFields(form, photo, { id, createdAt, previous }) {
   const restaurant = values.get('restaurant').trim();
   const location = values.get('location').trim();
   const rating = form.elements.rating.valueAsNumber;
-  if (!restaurant || !location || !values.get('body').trim() || body.length > 6000 || !Number.isFinite(rating) || rating < 0 || rating > 10) {
+  const category = values.get('category');
+  const region = values.get('region');
+  const placeValid = values.get('kind') === 'packaged' ? category : region && location;
+  if (!restaurant || !placeValid || !values.get('body').trim() || body.length > 6000 || !Number.isFinite(rating) || rating < 0 || rating > 10) {
     throw new Error('请检查必填项、正文长度及 0–10 分的评分。');
   }
-  const review = { ...previous, id, createdAt, restaurant, location, body, rating, ratingScale: 10, region: values.get('region'), example };
+  const groupManaged = values.has('groupManaged');
+  const review = { ...previous, id, createdAt, restaurant, location, body, rating, ratingScale: 10, region: category ? '' : region, example, groupManaged };
+  if (category) review.category = category;
+  else delete review.category;
   if (photo) review.image = `./${photo.path.slice('docs/'.length)}`;
   else if (values.has('removeImage')) delete review.image;
   return review;
@@ -42,7 +48,11 @@ export function updateReview(state, review, previous, image) {
   const current = state.reviews.find(({ id }) => id === review.id);
   if (sameRecord(current, review)) return null;
   if (!sameRecord(current, previous)) throw new Error('这篇评价已在别处更新，请取消编辑、刷新列表后再打开。');
-  if (!regionNames(state).includes(review.region)) throw new Error('该地区已不可用，请刷新列表后重新选择。');
+  if (review.category) {
+    if (!state.categories.some(({ id }) => id === review.category)) throw new Error('该食品栏目已不可用，请刷新列表后重新选择。');
+  } else if (!regionNames(state).includes(review.region)) {
+    throw new Error('该地区已不可用，请刷新列表后重新选择。');
+  }
   const data = current ? state.reviews.map((record) => record.id === review.id ? review : record) : [...state.reviews, review];
   return { path: reviewsPath, data, image };
 }

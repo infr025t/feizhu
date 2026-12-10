@@ -1,4 +1,5 @@
-import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, regionName, selectPosts } from './geography.js';
+import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, placeKey, regionName, selectPosts } from './geography.js?v=20261210-7';
+import { restaurantKey } from './draw.js?v=20261210-7';
 
 const levels = { continent: '选择洲', country: '选择国家或地区', division: '选择省级行政区或直达城市', city: '选择城市', zone: '选择陵水分区' };
 const nightContinents = { AS: '#506a48', AF: '#796047', EU: '#655772', SA: '#75623e', NA: '#476448', OC: '#805d52' };
@@ -200,6 +201,12 @@ function createMapRenderer(canvas, choose) {
       context.strokeText(mark.name, x + offset, y + 4 * scale);
       context.fillStyle = colors.text;
       context.fillText(mark.name, x + offset, y + 4 * scale);
+      if (mark.stores !== undefined) {
+        context.font = `750 ${Math.round(12 * scale)}px system-ui, sans-serif`;
+        const total = `${mark.stores} 家店铺`;
+        context.strokeText(total, x + offset, y - 13 * scale);
+        context.fillText(total, x + offset, y - 13 * scale);
+      }
     }
     context.restore();
   }
@@ -282,6 +289,19 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     }
   }
   const unplaced = sorted(regions.filter(({ place }) => !place));
+  const mapped = new Map(regions.filter(({ place }) => place).map(({ name, place }) => [name, placeKey(place)]));
+  const storesByPlace = new Map();
+  for (const { region, restaurant } of reviews) {
+    const key = mapped.get(region);
+    if (!key) continue;
+    if (!storesByPlace.has(key)) storesByPlace.set(key, new Set());
+    storesByPlace.get(key).add(restaurantKey(restaurant));
+  }
+  function storeCount(item) {
+    if (item?.type === 'zone' || (item?.type === 'city' && item.city !== LINGSHUI)) {
+      return storesByPlace.get(placeKey(item))?.size ?? 0;
+    }
+  }
   const provincesWithRegions = new Set(regions.filter(({ place }) => place?.country === 'CHN').map(({ place }) => place.division));
   const dock = element('div', 'mode-dock');
   const drawer = element('dialog', 'mode-drawer');
@@ -328,6 +348,9 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   section.prepend(dock);
   const browser = element('div', 'region-browser');
   const mapView = element('section', 'map-view');
+  const mapCount = element('p', 'map-store-count');
+  mapCount.hidden = true;
+  mapCount.setAttribute('role', 'status');
   const crumbs = element('nav', 'map-crumbs');
   crumbs.setAttribute('aria-label', '地图层级');
   const controls = element('div', 'map-controls');
@@ -346,7 +369,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   const allPosts = element('div', 'posts-region all-posts');
   allPosts.hidden = true;
   renderPosts(allPosts, '所有帖子', reviews, { all: true });
-  mapView.append(crumbs, mapStage, controls);
+  mapView.append(mapCount, crumbs, mapStage, controls);
   const listView = element('section', 'geographic-list');
   browser.append(mapView, listView, feed, allPosts);
   section.append(browser, drawer);
@@ -496,6 +519,9 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     feed.replaceChildren();
     const [continent, country] = trail;
     const current = trail.at(-1);
+    const currentCount = storeCount(current);
+    mapCount.hidden = currentCount === undefined;
+    mapCount.textContent = currentCount === undefined ? '' : `已收录 ${currentCount} 家店铺`;
     let choices = [];
     let shapes = [];
     let markers = [];
@@ -547,7 +573,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
         focusFeed = focusPosts;
       }
       const active = new Set(regions.filter(({ place }) => place?.country === country.id).map(({ place }) => place.city));
-      markers = markers.map((item) => ({ ...item, label: item.label || active.has(item.city) || markers.length <= 3 }));
+      markers = markers.map((item) => ({ ...item, stores: storeCount(item), label: item.label || active.has(item.city) || markers.length <= 3 }));
     }
 
     atlas.show(world, shapes, markers, bounds, current, focusFeed ? () => {
@@ -563,7 +589,8 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     const select = element('select');
     select.add(new Option('请选择', ''));
     for (const [index, item] of choices.entries()) {
-      const option = new Option(item.name, String(index));
+      const total = storeCount(item);
+      const option = new Option(total === undefined ? item.name : `${item.name} · ${total} 家店铺`, String(index));
       option.disabled = item.disabled === true;
       select.add(option);
     }

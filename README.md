@@ -6,6 +6,7 @@
 
 - `docs/reviews.json` 保存公开评价，评分采用 0–10 分制。示例评价均带有「示例评价」标记。
 - `docs/regions.json` 保存地区和城市定位。大学城排在抽签地区列表首位。陵水按大学城附近、大学城外浏览。
+- `docs/packaged.json` 保存预包装食品栏目。食品评价在 `docs/reviews.json` 中以 `category` 指向栏目，群管理编写的评价使用 `groupManaged` 标签。
 - `docs/group.json` 保存 QQ 群名称、群号和原始二维码图片路径。使用完整截图时，`crop` 可指定在网页内展示的正方形区域。
 - 本地预览或编辑评价可通过配套的 `feizhu_ctrl` 仓库启动。管理端保存后，将改动的评价、地区数据和 `docs/assets/reviews/` 中的新图片一起提交并推送，GitHub Pages 会重新发布。
 - `docs/manage/` 是可安装到手机主屏幕的管理应用。通过 GitHub 写入权限验证后，可以直接提交评价和地区。[手机端操作指南](https://infr025t.github.io/feizhu/manage/guide.html)

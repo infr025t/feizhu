@@ -1,16 +1,19 @@
-import { githubSession } from './github.js';
-import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js';
+import { categoriesPath, githubSession } from './github.js?v=2';
+import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=2';
+import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
 const verifyForm = $('verify-form');
 const reviewForm = $('review-form');
 const regionForm = $('region-form');
+const categoryForm = $('category-form');
 const places = regionForm.elements;
 const search = $('search');
 let session;
 let state;
 let draft;
+let categoryDraftId;
 let deleting;
 let countries;
 let cities = [];
@@ -36,12 +39,12 @@ function key(value) {
   return (value ?? '').trim().normalize('NFKC').toLowerCase();
 }
 
-function card(review) {
+function card(review, categoryLabel) {
   const item = node('li', '', 'record');
   const top = node('div', '', 'card-top');
   top.append(node('h3', review.restaurant), node('span', `${ratingOutOfTen(review).toFixed(1)} / 10`, 'rating'));
   const published = new Date(review.createdAt);
-  const detail = [review.region, review.location, Number.isNaN(published.valueOf()) ? '' : date.format(published), review.example ? '示例' : ''];
+  const detail = [categoryLabel ?? review.region, review.location, Number.isNaN(published.valueOf()) ? '' : date.format(published), review.example ? '示例' : ''];
   const actions = node('div', '', 'card-actions');
   const edit = node('button', '编辑', 'flat');
   const remove = node('button', '删除', 'quiet-danger');
@@ -56,15 +59,17 @@ function card(review) {
     $('delete-editor').showModal();
   });
   actions.append(edit, remove);
+  if (review.groupManaged === true) item.append(node('span', '群管理编写', 'managed-badge'));
   item.append(top, node('p', detail.filter(Boolean).join(' · '), 'meta'), actions);
   return item;
 }
 
 function render(message) {
   const query = key(search.value);
-  const matching = state.reviews.filter((review) => [review.restaurant, review.location, review.region].some((value) => key(value).includes(query)));
+  const labels = new Map(categoryOptions(state.categories).map(({ id, name }) => [id, name]));
+  const matching = state.reviews.filter((review) => [review.restaurant, review.location, review.region, labels.get(review.category)].some((value) => key(value).includes(query)));
   matching.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  $('records').replaceChildren(...(matching.length ? matching.map(card) : [node('li', query ? '没有符合搜索条件的评价。' : '还没有评价。', 'empty')]));
+  $('records').replaceChildren(...(matching.length ? matching.map((review) => card(review, labels.get(review.category))) : [node('li', query ? '没有符合搜索条件的评价。' : '还没有评价。', 'empty')]));
   $('list-status').textContent = message ?? `显示 ${matching.length} 条，共 ${state.reviews.length} 条评价`;
 }
 
@@ -107,6 +112,7 @@ $('logout').addEventListener('click', () => {
   search.value = '';
   reviewForm.reset();
   regionForm.reset();
+  categoryForm.reset();
   $('manager').hidden = true;
   $('gate').hidden = false;
   $('credential').focus();
@@ -139,12 +145,17 @@ function openReview(review) {
   $('remove-image').hidden = !review?.image;
   const { elements } = reviewForm;
   options(elements.region, regionNames(state).map((name) => ({ id: name, name })), '请选择地区');
+  options(elements.category, categoryOptions(state.categories), '请选择食品栏目');
   if (review) {
     for (const key of ['restaurant', 'location', 'region']) elements[key].value = review[key];
     elements.body.value = reviewBody(review);
     elements.rating.value = ratingOutOfTen(review);
     elements.example.checked = review.example === true;
+    elements.kind.value = review.category ? 'packaged' : 'dining';
+    elements.category.value = review.category ?? '';
+    elements.groupManaged.checked = review.groupManaged === true;
   }
+  updateReviewKind();
   $('review-editor').showModal();
 }
 $('new-review').addEventListener('click', () => openReview());
@@ -155,6 +166,25 @@ function showField(row, visible) {
   control.disabled = !visible;
   control.required = visible;
 }
+
+function updateReviewKind() {
+  const packaged = reviewForm.elements.kind.value === 'packaged';
+  showField($('review-region'), !packaged);
+  showField($('review-category'), packaged);
+  $('review-name-label').textContent = packaged ? '食品名称' : '餐厅名称';
+  $('review-location-label').textContent = packaged ? '购买地点或渠道（选填）' : '显示地点';
+  reviewForm.elements.location.placeholder = packaged ? '例如 某超市' : '例如 陵水 · 黎安大学城';
+  reviewForm.elements.location.required = !packaged;
+}
+
+reviewForm.elements.kind.addEventListener('change', updateReviewKind);
+$('new-category').addEventListener('click', () => {
+  categoryDraftId = crypto.randomUUID();
+  categoryForm.reset();
+  options(categoryForm.elements.parent, state.categories.filter(({ parent }) => !parent), '作为一级栏目');
+  $('category-error').textContent = '';
+  $('category-editor').showModal();
+});
 
 function showCityFields() {
   places.zone.value = '';
@@ -266,6 +296,14 @@ reviewForm.addEventListener('submit', (event) => submit(event, $('review-error')
 regionForm.addEventListener('submit', (event) => submit(event, $('region-error'), '地区已提交，等待公开网页更新。', async () => {
   const region = await placeFor(regionForm, cities);
   return session.publish('Add review region', (current) => updateRegion(current, region));
+}));
+
+categoryForm.addEventListener('submit', (event) => submit(event, $('category-error'), '食品栏目已提交，等待公开网页更新。', () => {
+  const input = Object.fromEntries(new FormData(categoryForm));
+  return session.publish('Add packaged food category', (current) => {
+    const data = addCategory(current.categories, input, categoryDraftId);
+    return data && { path: categoriesPath, data };
+  });
 }));
 
 $('delete-form').addEventListener('submit', (event) => submit(event, $('delete-error'), '评价已删除，等待公开网页更新。', () => (

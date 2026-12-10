@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>肥猪俱乐部管理端</title>
-  <link rel="stylesheet" href="./app.css?v=1">
+  <link rel="stylesheet" href="./app.css?v=2">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=1"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="bar">
@@ -24,7 +24,7 @@
   <main class="frame">
     <section id="gate" class="gate" aria-labelledby="gate-title">
       <h1 id="gate-title">验证 GitHub 权限</h1>
-      <p>使用有权编辑 <strong>infr025t/feizhu</strong> 的账号令牌，管理俱乐部的餐厅评价和地区。</p>
+      <p>使用有权编辑 <strong>infr025t/feizhu</strong> 的账号令牌，管理评价、地区和食品栏目。</p>
       <form id="verify-form" autocomplete="off">
         <label for="credential">GitHub 访问令牌</label>
         <input id="credential" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -49,15 +49,16 @@
       <div class="add-actions">
         <button class="primary" id="new-review" type="button">＋ 新增评价</button>
         <button class="flat" id="new-region" type="button">＋ 新增地区</button>
+        <button class="flat" id="new-category" type="button">＋ 新增食品栏目</button>
       </div>
       <label for="search">搜索评价</label>
-      <input id="search" type="search" placeholder="餐厅、地点或地区" autocomplete="off">
+      <input id="search" type="search" placeholder="餐厅、食品、地点或栏目" autocomplete="off">
       <div class="list-toolbar">
         <p id="list-status" role="status"></p>
         <button class="flat" id="reload" type="button">刷新列表</button>
       </div>
       <a id="commit-link" target="_blank" rel="noopener noreferrer" hidden>查看本次提交</a>
-      <ul id="records" aria-label="餐厅评价列表"></ul>
+      <ul id="records" aria-label="评价列表"></ul>
     </section>
   </main>
 
@@ -65,16 +66,31 @@
     <form id="review-form">
       <h2 id="review-title">新增评价</h2>
       <div class="fields">
-        <label class="wide">餐厅名称<input name="restaurant" maxlength="100" required></label>
-        <label>地区<select name="region" required></select></label>
+        <label class="wide">评价类型<select name="kind"><option value="dining">餐厅评价</option><option value="packaged">预包装食品</option></select></label>
+        <label class="wide"><span id="review-name-label">餐厅名称</span><input name="restaurant" maxlength="100" required></label>
+        <label id="review-region">地区<select name="region" required></select></label>
+        <label id="review-category" hidden>食品栏目<select name="category" disabled></select></label>
         <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
-        <label class="wide">显示地点<input name="location" maxlength="80" placeholder="例如 陵水 · 黎安大学城" required></label>
+        <label class="wide"><span id="review-location-label">显示地点</span><input name="location" maxlength="80" placeholder="例如 陵水 · 黎安大学城" required></label>
         <label class="wide">评价正文<textarea name="body" rows="5" maxlength="6000" required></textarea></label>
         <label class="wide">帖子图片（选填）<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除原图</label>
         <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
+        <label class="check wide"><input name="groupManaged" type="checkbox">群管理编写</label>
       </div>
       <p class="error" role="alert" id="review-error"></p>
+      <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="category-editor" aria-labelledby="category-title">
+    <form id="category-form">
+      <h2 id="category-title">新增食品栏目</h2>
+      <div class="fields">
+        <label class="wide">栏目名称<input name="name" maxlength="45" required></label>
+        <label class="wide">上级栏目<select name="parent"></select></label>
+      </div>
+      <p class="error" role="alert" id="category-error"></p>
       <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>
     </form>
   </dialog>

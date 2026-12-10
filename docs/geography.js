@@ -25,6 +25,7 @@ const chinaGroups = new Map([
 
 export const DOMESTIC_GROUPS = [...chinaGroups.keys()];
 export const regionName = (region) => typeof region === 'string' ? region : region.name;
+export const placeKey = ({ country, city, zone }) => `${country}/${city}/${zone ?? ''}`;
 
 export function domesticGroup(divisionName) {
   for (const [group, names] of chinaGroups) {
@@ -45,8 +46,7 @@ export function customCity(place) {
 
 export function selectPosts(reviews, regions, leaf) {
   if (leaf.legacy) return reviews.filter((review) => review.region === leaf.id);
-  const names = new Set(regions.filter(({ place }) => (
-    place?.country === leaf.country && place.city === leaf.city && (place.zone ?? '') === (leaf.zone ?? '')
-  )).map(regionName));
+  const key = placeKey(leaf);
+  const names = new Set(regions.filter(({ place }) => place && placeKey(place) === key).map(regionName));
   return reviews.filter((review) => names.has(review.region));
 }

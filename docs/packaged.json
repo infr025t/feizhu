@@ -1,0 +1,8 @@
+[
+  { "id": "convenience", "name": "方便食品" },
+  { "id": "drinks", "name": "饮品" },
+  { "id": "soft-drinks", "name": "饮料", "parent": "drinks" },
+  { "id": "alcohol", "name": "酒水", "parent": "drinks" },
+  { "id": "candy", "name": "糖果类" },
+  { "id": "meat", "name": "肉类" }
+]

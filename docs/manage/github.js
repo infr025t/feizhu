@@ -5,6 +5,8 @@ const branch = 'heads/main';
 const emptyBlob = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
 export const reviewsPath = 'docs/reviews.json';
 export const regionsPath = 'docs/regions.json';
+export const categoriesPath = 'docs/packaged.json';
+const paths = { [reviewsPath]: 'reviews', [regionsPath]: 'regions', [categoriesPath]: 'categories' };
 
 class GitHubError extends Error {
   constructor(status, message) {
@@ -77,9 +79,9 @@ export function githubSession(token) {
 
   async function refresh() {
     const head = await tip();
-    const [reviews, regions] = await Promise.all([readJson(reviewsPath, head), readJson(regionsPath, head)]);
-    if (!Array.isArray(reviews) || !Array.isArray(regions)) throw new Error('仓库的评价或地区文件格式有误。');
-    return { head, reviews, regions };
+    const [reviews, regions, categories] = await Promise.all([readJson(reviewsPath, head), readJson(regionsPath, head), readJson(categoriesPath, head)]);
+    if (![reviews, regions, categories].every(Array.isArray)) throw new Error('仓库的评价、地区或栏目文件格式有误。');
+    return { head, reviews, regions, categories };
   }
 
   async function publish(message, change) {
@@ -110,7 +112,7 @@ export function githubSession(token) {
           throw new Error('暂时无法确认是否已发布，请刷新列表后核对，再重试。');
         }
       }
-      return { ...state, head: commit.sha, published: commit.sha, [edit.path === reviewsPath ? 'reviews' : 'regions']: edit.data };
+      return { ...state, head: commit.sha, published: commit.sha, [paths[edit.path]]: edit.data };
     }
   }
 
