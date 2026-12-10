@@ -134,5 +134,19 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/743218e66d9f645a61444f079a2a66887613ea7fdb8dd21760ee4a35ca1cc2d0.webp"
+  },
+  {
+    "id": "dec969a9-5555-4523-a4ae-4c374b680469",
+    "createdAt": "2026-12-10T16:13:09.284Z",
+    "restaurant": "焱生泰烤骨头坊",
+    "location": "大墩村",
+    "body": "无需多言。神。价格便宜，老板人也厚道，味道还不错。推荐他们家的烤棒骨和大油边。唯一的缺点是偶尔上菜略慢。",
+    "rating": 9,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/075ab822c4a9e7e442fa9ede313bdfb76dd95cfe981b83d3a7f0e153cff947c1.webp"
   }
 ]
