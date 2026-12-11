@@ -435,5 +435,19 @@
     "groupManaged": true,
     "category": "soft-drinks",
     "image": "./assets/reviews/7e55f49b48d8a3b2a217038ce1d536e51c10952be538d764e516f6641e7d11e4.webp"
+  },
+  {
+    "id": "55b2beea-a2dd-48b8-8900-4383ae78c49f",
+    "createdAt": "2026-12-11T04:54:30.295Z",
+    "restaurant": "百事可乐 开心果巧克力味",
+    "location": "综合体育馆自动贩卖机",
+    "body": "这个我很难评啊，很怪喝起来。喝着口感很厚重どろどろ的，然后味道就是开心果味加可可饮料味，最怪的就是这个味道这个口感里面居然还有气，还是冰的。\n\n如果是热的加没气泡可能还挺好喝的，可惜它这么干了。",
+    "rating": 6.5,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "soft-drinks",
+    "image": "./assets/reviews/28a983d085bb1e24adee066fa3245ffda51ee499b2ce17e5913ac41b343ca4ca.webp"
   }
 ]
