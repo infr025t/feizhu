@@ -352,5 +352,18 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/035684e71c95220e08f26a869ae8db160e3cc059c02f893078259029fd341be7.webp"
+  },
+  {
+    "id": "c395d233-e995-4e22-963c-ada8237ec726",
+    "createdAt": "2026-12-11T04:38:26.162Z",
+    "restaurant": "8号食堂负一楼张亮麻辣烫",
+    "location": "8号食堂",
+    "body": "找不到图片就先不放了，连锁店都大差不差的。价格不是很高，收银台还有肥牛卷供取用，味道也可以。",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true
   }
 ]
