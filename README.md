@@ -7,7 +7,8 @@
 - `docs/reviews.json` 保存公开评价，评分采用 0–10 分制。示例评价均带有「示例评价」标记。
 - `docs/regions.json` 保存地区和城市定位。大学城排在抽签地区列表首位。陵水按大学城附近、大学城外浏览。
 - `docs/packaged.json` 保存预包装食品栏目。食品评价在 `docs/reviews.json` 中以 `category` 指向栏目，群管理编写的评价使用 `groupManaged` 标签。
-- 餐厅评价勾选 `campusDelivery` 后也会出现在大学城外卖。同一区域的店铺统计按店名去重，外卖板块直接读取原评价。
+- 餐厅评价按「仅堂食」「仅外卖」「堂食＋外卖」展示。使用 `campusDelivery` 的堂食＋外卖评价也会出现在大学城外卖。同一区域的店铺统计按店名去重，外卖板块直接读取原评价。
+- 使用 `deliveryOnly` 的评价只归入大学城外卖，地区字段为空，从地区列表、地图店铺数和地区抽签中排除。
 - `docs/group.json` 保存 QQ 群名称、群号和原始二维码图片路径。使用完整截图时，`crop` 可指定在网页内展示的正方形区域。
 - `docs/manage/` 是电脑和手机共用的管理应用，可安装到手机主屏幕。通过 GitHub 写入权限验证后，可以直接提交评价、地区和食品栏目。[管理端操作指南](https://infr025t.github.io/feizhu/manage/guide.html)
 

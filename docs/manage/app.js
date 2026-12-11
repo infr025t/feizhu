@@ -1,6 +1,7 @@
 import { categoriesPath, githubSession } from './github.js?v=2';
-import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=3';
+import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=4';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
+import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -44,7 +45,9 @@ function card(review, categoryLabel) {
   const top = node('div', '', 'card-top');
   top.append(node('h3', review.restaurant), node('span', `${ratingOutOfTen(review).toFixed(1)} / 10`, 'rating'));
   const published = new Date(review.createdAt);
-  const detail = [categoryLabel ?? review.region, review.location, Number.isNaN(published.valueOf()) ? '' : date.format(published), review.example ? '示例' : ''];
+  const service = diningService(review);
+  const scope = service === 'delivery' ? '大学城外卖' : categoryLabel ?? review.region;
+  const detail = [scope, review.location, Number.isNaN(published.valueOf()) ? '' : date.format(published), review.example ? '示例' : ''];
   const actions = node('div', '', 'card-actions');
   const edit = node('button', '编辑', 'flat');
   const remove = node('button', '删除', 'quiet-danger');
@@ -60,7 +63,7 @@ function card(review, categoryLabel) {
   });
   actions.append(edit, remove);
   if (review.groupManaged === true) item.append(node('span', '群管理编写', 'managed-badge'));
-  if (!review.category && review.campusDelivery === true) item.append(node('span', '大学城外卖', 'delivery-badge'));
+  if (service) item.append(node('span', diningServiceLabels[service], 'delivery-badge'));
   item.append(top, node('p', detail.filter(Boolean).join(' · '), 'meta'), actions);
   return item;
 }
@@ -68,7 +71,8 @@ function card(review, categoryLabel) {
 function render(message) {
   const query = key(search.value);
   const labels = new Map(categoryOptions(state.categories).map(({ id, name }) => [id, name]));
-  const matching = state.reviews.filter((review) => [review.restaurant, review.location, review.region, labels.get(review.category)].some((value) => key(value).includes(query)));
+  const matching = state.reviews.filter((review) => [review.restaurant, review.location, review.region, labels.get(review.category), diningServiceLabels[diningService(review)]]
+    .some((value) => key(value).includes(query)));
   matching.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   $('records').replaceChildren(...(matching.length ? matching.map((review) => card(review, labels.get(review.category))) : [node('li', query ? '没有符合搜索条件的评价。' : '还没有评价。', 'empty')]));
   $('list-status').textContent = message ?? `显示 ${matching.length} 条，共 ${state.reviews.length} 条评价`;
@@ -152,10 +156,9 @@ function openReview(review) {
     elements.body.value = reviewBody(review);
     elements.rating.value = ratingOutOfTen(review);
     elements.example.checked = review.example === true;
-    elements.kind.value = review.category ? 'packaged' : 'dining';
+    elements.kind.value = diningService(review) ?? 'packaged';
     elements.category.value = review.category ?? '';
     elements.groupManaged.checked = review.groupManaged === true;
-    elements.campusDelivery.checked = review.campusDelivery === true;
   }
   updateReviewKind();
   $('review-editor').showModal();
@@ -170,15 +173,15 @@ function showField(row, visible) {
 }
 
 function updateReviewKind() {
-  const packaged = reviewForm.elements.kind.value === 'packaged';
-  showField($('review-region'), !packaged);
+  const kind = reviewForm.elements.kind.value;
+  const packaged = kind === 'packaged';
+  const dining = kind === 'dining' || kind === 'both';
+  showField($('review-region'), dining);
   showField($('review-category'), packaged);
-  $('review-delivery').hidden = packaged;
-  reviewForm.elements.campusDelivery.disabled = packaged;
-  $('review-name-label').textContent = packaged ? '食品名称' : '餐厅名称';
-  $('review-location-label').textContent = packaged ? '购买地点或渠道（选填）' : '显示地点';
+  $('review-name-label').textContent = packaged ? '食品名称' : dining ? '餐厅名称' : '店铺名称';
+  $('review-location-label').textContent = packaged ? '购买地点或渠道（选填）' : dining ? '显示地点' : '配送范围或下单方式（选填）';
   reviewForm.elements.location.placeholder = packaged ? '例如 某超市' : '例如 陵水 · 黎安大学城';
-  reviewForm.elements.location.required = !packaged;
+  reviewForm.elements.location.required = dining;
 }
 
 reviewForm.elements.kind.addEventListener('change', updateReviewKind);

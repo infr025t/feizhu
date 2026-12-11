@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <header class="bar">
@@ -66,7 +66,7 @@
     <form id="review-form">
       <h2 id="review-title">新增评价</h2>
       <div class="fields">
-        <label class="wide">评价类型<select name="kind"><option value="dining">餐厅评价</option><option value="packaged">预包装食品</option></select></label>
+        <label class="wide">评价类型<select name="kind"><option value="dining">仅堂食</option><option value="delivery">仅外卖（配送至大学城）</option><option value="both">堂食＋外卖（配送至大学城）</option><option value="packaged">预包装食品</option></select></label>
         <label class="wide"><span id="review-name-label">餐厅名称</span><input name="restaurant" maxlength="100" required></label>
         <label id="review-region">地区<select name="region" required></select></label>
         <label id="review-category" hidden>食品栏目<select name="category" disabled></select></label>
@@ -77,7 +77,6 @@
         <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除原图</label>
         <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
         <label class="check wide"><input name="groupManaged" type="checkbox">群管理编写</label>
-        <label class="check wide" id="review-delivery"><input name="campusDelivery" type="checkbox">大学城外卖</label>
       </div>
       <p class="error" role="alert" id="review-error"></p>
       <div class="dialog-actions"><button class="flat" type="button" data-close>取消</button><button class="primary" type="submit">保存并发布</button></div>

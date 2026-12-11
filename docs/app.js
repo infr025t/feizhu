@@ -1,5 +1,6 @@
 import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261210-7';
 import { regionName } from './geography.js?v=20261210-7';
+import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 
 const MAX_RATING = 10;
 const main = document.querySelector('main');
@@ -95,7 +96,12 @@ async function getReviews() {
 }
 
 async function getDiningReviews() {
-  return (await getReviews()).filter((review) => !review.category);
+  return (await getReviews()).filter(isRegionalReview);
+}
+
+function isDeliveryReview(review) {
+  const service = diningService(review);
+  return service === 'delivery' || service === 'both';
 }
 
 async function getRegionCatalog() {
@@ -132,8 +138,10 @@ function reviewCard(review, { preview = false, detail = false, fullText = detail
   const pin = element('span', 'pin');
   pin.setAttribute('aria-hidden', 'true');
   if (review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
-  if (!review.category && review.campusDelivery === true) meta.append(element('span', 'delivery-tag', '大学城外卖'));
-  meta.append(pin, element('span', '', review.location || '预包装食品'));
+  const service = diningService(review);
+  if (service) meta.append(element('span', 'delivery-tag', diningServiceLabels[service]));
+  const location = review.location || (service === 'delivery' ? '黎安大学城配送' : '预包装食品');
+  meta.append(pin, element('span', '', location));
   if (review.example) meta.append(element('span', 'sample', '示例评价'));
   if (showDate) {
     const date = element('time', 'review-date', postDate.format(new Date(review.createdAt)));
@@ -228,7 +236,7 @@ async function deliveryListings() {
   section.append(results);
   notice(results, '正在加载外卖评价…');
   try {
-    const reviews = (await getDiningReviews()).filter(({ campusDelivery }) => campusDelivery === true);
+    const reviews = (await getReviews()).filter(isDeliveryReview);
     const stores = new Set(reviews.map(({ restaurant }) => restaurantKey(restaurant)));
     section.querySelector('.page-heading').append(element('p', '', `已收录 ${stores.size} 家店铺`));
     renderPostFeed(results, '外卖帖子', reviews, { searchLabel: '搜索外卖帖子', emptyMessage: '还没有标记为大学城外卖的评价。' });
@@ -440,7 +448,8 @@ async function detail() {
     const review = (await getReviews()).find(({ id }) => id === reviewId);
     if (!review) return notice(content, '找不到这篇评价。');
     document.title = `${review.restaurant} · 肥猪俱乐部`;
-    const fromDelivery = view === 'delivery' && !review.category && review.campusDelivery === true;
+    const service = diningService(review);
+    const fromDelivery = service === 'delivery' || (service === 'both' && view === 'delivery');
     const link = element('a', 'text-link back-link', fromDelivery ? '返回大学城外卖' : review.category ? '返回预包装食品' : review.region === UNIVERSITY ? '返回大学城评价' : '返回其他地区');
     link.href = fromDelivery ? './?view=delivery' : review.category ? packagedURL(review.category) : review.region === UNIVERSITY ? './?view=university' : './?view=regions';
     section.prepend(link);
@@ -526,7 +535,7 @@ async function today() {
       const meta = element('p', 'result-meta', picked.review.location);
       if (picked.review.example) meta.append(element('span', 'sample', '示例评价'));
       if (picked.review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
-      if (picked.review.campusDelivery === true) meta.append(element('span', 'delivery-tag', '大学城外卖'));
+      meta.append(element('span', 'delivery-tag', diningServiceLabels[diningService(picked.review)]));
       card.append(meta, element('h2', '', picked.review.restaurant), ratingBox(picked.rating), reviewLink(picked.review, '查看评价', 'text-link'));
       result.replaceChildren(card);
       buttonLabel.textContent = '再抽一次';

@@ -288,5 +288,41 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/cf9b3d5eb9444f240d427eaf9b7c32ca0e5f5a08f89240ceb6fd754b0737b188.webp"
+  },
+  {
+    "id": "delivery-example-bento",
+    "region": "",
+    "location": "黎安大学城配送",
+    "restaurant": "便当外卖示例店",
+    "rating": 8.5,
+    "ratingScale": 10,
+    "body": "鸡腿饭送到时还温热，配菜分开装，米饭没有被汤汁泡软。午餐高峰点单可以给配送多留一点时间。（示例）",
+    "createdAt": "2026-11-22T04:00:00.000Z",
+    "example": true,
+    "deliveryOnly": true
+  },
+  {
+    "id": "delivery-example-noodles",
+    "region": "",
+    "location": "黎安大学城配送",
+    "restaurant": "面食外卖示例店",
+    "rating": 8.1,
+    "ratingScale": 10,
+    "body": "汤底和面条分开打包，送到后自己倒在一起，面条还有嚼劲。喜欢清淡口味的话，可以把辣椒包留到最后再加。（示例）",
+    "createdAt": "2026-11-21T04:00:00.000Z",
+    "example": true,
+    "deliveryOnly": true
+  },
+  {
+    "id": "delivery-example-snacks",
+    "region": "",
+    "location": "黎安大学城配送",
+    "restaurant": "夜宵外卖示例店",
+    "rating": 7.9,
+    "ratingScale": 10,
+    "body": "烤串和小食按份打包，酱汁单独放，两个人分着吃正好。脆皮小食送到后最好趁热吃。（示例）",
+    "createdAt": "2026-11-20T13:00:00.000Z",
+    "example": true,
+    "deliveryOnly": true
   }
 ]
