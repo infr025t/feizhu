@@ -393,5 +393,19 @@
     "groupManaged": true,
     "category": "alcohol",
     "image": "./assets/reviews/f82a077ee28c4c3f3efed3a5464a65349b658d425779a166d4b0271aa7bb6a7e.webp"
+  },
+  {
+    "id": "ed1a64ed-1bef-4dc8-935e-bb504f0bd699",
+    "createdAt": "2026-12-11T04:44:52.973Z",
+    "restaurant": "漓泉鲜啤",
+    "location": "大墩村村口好想来",
+    "body": "这个不赖的，低配版青岛白啤，很好下口，但是味道也不至于不足。注意别和另一款漓泉买错了，另一款漓泉啤酒没这个好喝还比这个贵。\n\n之前喝的忘记拍照片了，翻半天没翻到。所以去京东截了个图贴上来。",
+    "rating": 7.8,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "alcohol",
+    "image": "./assets/reviews/e75b59041214270a33cf9b50b04a67b09874a67eec5ee2876f089c33e07566b0.webp"
   }
 ]
