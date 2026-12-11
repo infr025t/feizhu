@@ -449,5 +449,19 @@
     "groupManaged": true,
     "category": "soft-drinks",
     "image": "./assets/reviews/28a983d085bb1e24adee066fa3245ffda51ee499b2ce17e5913ac41b343ca4ca.webp"
+  },
+  {
+    "id": "1158555c-2ce4-44f4-b7c8-6a974a3a527e",
+    "createdAt": "2026-12-11T04:57:33.092Z",
+    "restaurant": "亚洲沙士",
+    "location": "大墩村村口零食有鸣",
+    "body": "喝着就是一大股风油精味，很正的沙士汽水。绝大多数人喝不惯不过我很喜欢喝，属于是爱的人很爱恨的人很恨的饮料。\n\n另外就是据说这个最开始就是为了下火发明的，不过现在已经没有下火功能只保留风味了。",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "soft-drinks",
+    "image": "./assets/reviews/75077a04ad54ddd6ea895497dd833cd07ef92d17afd04d69f1f6b22a8df6fd43.webp"
   }
 ]
