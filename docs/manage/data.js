@@ -1,4 +1,4 @@
-import { regionsPath, reviewsPath } from './github.js?v=2';
+import { regionsPath, reviewsPath } from './github.js?v=3';
 import { isRegionalReview } from '../dining-service.js?v=20261211-1';
 
 const university = '大学城';
@@ -19,7 +19,7 @@ export function reviewBody(review) {
   return review.example ? review.body.replace(exampleSuffix, '').trimEnd() : review.body;
 }
 
-export function reviewFields(form, photo, { id, createdAt, previous }) {
+export function reviewFields(form, photos, { id, createdAt, previous }) {
   const values = new FormData(form);
   const example = values.has('example');
   let body = values.get('body').trim();
@@ -44,8 +44,11 @@ export function reviewFields(form, photo, { id, createdAt, previous }) {
   else delete review.deliveryOnly;
   if (dining) review.campusDelivery = kind === 'both';
   else delete review.campusDelivery;
-  if (photo) review.image = `./${photo.path.slice('docs/'.length)}`;
-  else if (values.has('removeImage')) delete review.image;
+  if (photos.length || values.has('removeImage')) {
+    delete review.image;
+    delete review.images;
+    if (photos.length) review.images = photos.map(({ path }) => `./${path.slice('docs/'.length)}`);
+  }
   return review;
 }
 
@@ -53,7 +56,7 @@ function sameRecord(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function updateReview(state, review, previous, image) {
+export function updateReview(state, review, previous, images) {
   const current = state.reviews.find(({ id }) => id === review.id);
   if (sameRecord(current, review)) return null;
   if (!sameRecord(current, previous)) throw new Error('这篇评价已在别处更新，请取消编辑、刷新列表后再打开。');
@@ -63,7 +66,7 @@ export function updateReview(state, review, previous, image) {
     throw new Error('该地区已不可用，请刷新列表后重新选择。');
   }
   const data = current ? state.reviews.map((record) => record.id === review.id ? review : record) : [...state.reviews, review];
-  return { path: reviewsPath, data, image };
+  return { path: reviewsPath, data, images };
 }
 
 export function deleteReview(state, previous) {

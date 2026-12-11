@@ -1,5 +1,5 @@
-import { categoriesPath, githubSession } from './github.js?v=2';
-import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=4';
+import { categoriesPath, githubSession } from './github.js?v=3';
+import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=5';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 
@@ -147,7 +147,7 @@ function openReview(review) {
   reviewForm.reset();
   $('review-error').textContent = '';
   $('review-title').textContent = review ? '编辑评价' : '新增评价';
-  $('remove-image').hidden = !review?.image;
+  $('remove-image').hidden = !review?.image && !review?.images?.length;
   const { elements } = reviewForm;
   options(elements.region, regionNames(state).map((name) => ({ id: name, name })), '请选择地区');
   options(elements.category, categoryOptions(state.categories), '请选择食品栏目');
@@ -294,10 +294,14 @@ async function submit(event, errorMessage, successMessage, operation) {
 }
 
 reviewForm.addEventListener('submit', (event) => submit(event, $('review-error'), '评价已提交，等待公开网页更新。', async () => {
-  const file = reviewForm.elements.image.files[0];
-  const image = file ? await compressPicture(file) : null;
-  const review = reviewFields(reviewForm, image, draft);
-  return session.publish(draft.previous ? 'Update restaurant review' : 'Add restaurant review', (current) => updateReview(current, review, draft.previous, image));
+  const selected = new Map();
+  for (const file of reviewForm.elements.image.files) {
+    const photo = await compressPicture(file);
+    selected.set(photo.path, photo);
+  }
+  const photos = [...selected.values()];
+  const review = reviewFields(reviewForm, photos, draft);
+  return session.publish(draft.previous ? 'Update restaurant review' : 'Add restaurant review', (current) => updateReview(current, review, draft.previous, photos));
 }));
 
 regionForm.addEventListener('submit', (event) => submit(event, $('region-error'), '地区已提交，等待公开网页更新。', async () => {

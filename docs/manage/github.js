@@ -94,9 +94,9 @@ export function githubSession(token) {
       const parent = await request(`${project}/git/commits/${state.head}`);
       const entry = { path: edit.path, mode: '100644', type: 'blob', content: `${JSON.stringify(edit.data, null, 2)}\n` };
       const entries = [entry];
-      if (edit.image) {
-        const { sha } = await request(`${project}/git/blobs`, 'POST', { content: edit.image.base64, encoding: 'base64' });
-        entries.push({ path: edit.image.path, mode: '100644', type: 'blob', sha });
+      for (const image of edit.images ?? []) {
+        const { sha } = await request(`${project}/git/blobs`, 'POST', { content: image.base64, encoding: 'base64' });
+        entries.push({ path: image.path, mode: '100644', type: 'blob', sha });
       }
       const tree = await request(`${project}/git/trees`, 'POST', { base_tree: parent.tree.sha, tree: entries });
       const commit = await request(`${project}/git/commits`, 'POST', { message, tree: tree.sha, parents: [state.head] });

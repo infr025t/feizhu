@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <header class="bar">
@@ -73,8 +73,8 @@
         <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
         <label class="wide"><span id="review-location-label">显示地点</span><input name="location" maxlength="80" placeholder="例如 陵水 · 黎安大学城" required></label>
         <label class="wide">评价正文<textarea name="body" rows="5" maxlength="6000" required></textarea></label>
-        <label class="wide">帖子图片（选填）<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除原图</label>
+        <label class="wide">帖子图片（选填，可多选）<input name="image" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <label class="check wide" id="remove-image" hidden><input name="removeImage" type="checkbox">移除现有配图</label>
         <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
         <label class="check wide"><input name="groupManaged" type="checkbox">群管理编写</label>
       </div>

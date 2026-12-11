@@ -131,8 +131,32 @@ function ratingBox(rating) {
   return row;
 }
 
-function reviewCard(review, { preview = false, detail = false, fullText = detail, showDate = false } = {}) {
-  const article = element('article', detail ? 'review detail' : 'review');
+const reviewPlaceholder = './assets/review-placeholder.png';
+
+function reviewImagePaths(review) {
+  const images = Array.isArray(review.images) ? review.images : [];
+  return [...new Set([review.image, ...images].filter((path) => (
+    typeof path === 'string' && /^\.\/assets\/reviews\/[a-f0-9]{64}\.(?:webp|jpg)$/.test(path)
+  )))];
+}
+
+function reviewPhoto(path, description, detail = false) {
+  const image = element('img', detail ? 'review-photo' : 'post-image');
+  image.alt = path ? description : '';
+  image.loading = detail ? 'eager' : 'lazy';
+  image.decoding = 'async';
+  if (!detail) {
+    image.width = 960;
+    image.height = 640;
+  }
+  if (path) image.addEventListener('error', () => { image.src = reviewPlaceholder; image.alt = ''; }, { once: true });
+  image.src = path ?? reviewPlaceholder;
+  return image;
+}
+
+function reviewCard(review, { textOnly = false, detail = false, showDate = false } = {}) {
+  const card = detail ? element('article', 'review detail') : reviewLink(review, undefined, 'review review-card-link');
+  if (!detail) card.setAttribute('aria-label', `查看完整评价，${review.restaurant}`);
   const headline = element('div', 'review-head');
   const meta = element('div', 'review-location');
   const pin = element('span', 'pin');
@@ -150,22 +174,19 @@ function reviewCard(review, { preview = false, detail = false, fullText = detail
   }
   headline.append(meta, element(detail ? 'h1' : 'h2', 'restaurant', review.restaurant));
   const copy = element('div', 'review-copy');
-  copy.append(element('p', fullText ? 'full-text' : 'preview-text', review.body));
-  if (!detail) copy.append(reviewLink(review, '查看完整评价', 'text-link'));
-  if (!preview) {
-    const image = element('img', 'post-image');
-    const fallback = './assets/review-placeholder.png';
-    const hasImage = /^\.\/assets\/reviews\/[a-f0-9]{64}\.(?:webp|jpg)$/.test(review.image ?? '');
-    image.src = hasImage ? review.image : fallback;
-    image.alt = hasImage ? `${review.restaurant}的评价配图` : '';
-    image.loading = 'lazy';
-    image.width = 960;
-    image.height = 640;
-    if (hasImage) image.addEventListener('error', () => { image.src = fallback; image.alt = ''; }, { once: true });
-    article.append(image);
+  copy.append(element('p', detail ? 'full-text' : 'preview-text', review.body));
+  if (!detail) copy.append(element('span', 'text-link', '查看完整评价'));
+
+  const photos = textOnly ? [] : reviewImagePaths(review);
+  if (!detail && !textOnly) card.append(reviewPhoto(photos[0], `${review.restaurant}的评价配图`));
+  card.append(headline, ratingBox(review.rating), copy);
+  if (detail) {
+    const gallery = element('div', 'review-gallery');
+    const paths = photos.length ? photos : [null];
+    gallery.append(...paths.map((path, index) => reviewPhoto(path, `${review.restaurant}的评价配图 ${index + 1}`, true)));
+    card.append(gallery);
   }
-  article.append(headline, ratingBox(review.rating), copy);
-  return article;
+  return card;
 }
 
 function notice(container, message) {
@@ -209,7 +230,7 @@ async function home() {
   const latest = document.querySelector('#latest-review');
   try {
     const [review] = await getReviews();
-    if (review) latest.replaceChildren(reviewCard(review, { preview: true }));
+    if (review) latest.replaceChildren(reviewCard(review, { textOnly: true }));
     else notice(latest, '还没有发布评价。');
   } catch {
     notice(latest, '暂时无法读取评价，请刷新页面重试。');
@@ -355,7 +376,7 @@ function renderPostFeed(container, title, entries, { all = false, close, package
       });
     }
     status.textContent = `显示 ${matches.length} 条帖子`;
-    if (matches.length) posts.replaceChildren(...matches.map(({ review }) => reviewCard(review, { fullText: true, showDate: true })));
+    if (matches.length) posts.replaceChildren(...matches.map(({ review }) => reviewCard(review, { showDate: true })));
     else notice(posts, terms.length || groupManagedOnly ? '未找到符合条件的帖子。' : noPosts);
   }
 
