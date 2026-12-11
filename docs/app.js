@@ -208,7 +208,6 @@ async function home() {
         <span class="spark spark-left" aria-hidden="true"></span><span class="spark spark-right" aria-hidden="true"></span>
         <h1>肥猪俱乐部<span lang="en">webpage</span></h1>
         <p>记录黎安大学城周边的餐厅，分享平时吃到的好味道。</p>
-        <a class="primary-button" href="./?view=submit">在线投稿</a>
       </div>
     </section>
     <div class="frame home-grid">
