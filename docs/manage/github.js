@@ -6,7 +6,8 @@ const emptyBlob = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
 export const reviewsPath = 'docs/reviews.json';
 export const regionsPath = 'docs/regions.json';
 export const categoriesPath = 'docs/packaged.json';
-const paths = { [reviewsPath]: 'reviews', [regionsPath]: 'regions', [categoriesPath]: 'categories' };
+export const decisionsPath = 'docs/submission-decisions.json';
+const paths = { [reviewsPath]: 'reviews', [regionsPath]: 'regions', [categoriesPath]: 'categories', [decisionsPath]: 'decisions' };
 
 class GitHubError extends Error {
   constructor(status, message) {
@@ -79,9 +80,10 @@ export function githubSession(token) {
 
   async function refresh() {
     const head = await tip();
-    const [reviews, regions, categories] = await Promise.all([readJson(reviewsPath, head), readJson(regionsPath, head), readJson(categoriesPath, head)]);
+    const [reviews, regions, categories, decisions] = await Promise.all([readJson(reviewsPath, head), readJson(regionsPath, head), readJson(categoriesPath, head), readJson(decisionsPath, head)]);
     if (![reviews, regions, categories].every(Array.isArray)) throw new Error('仓库的评价、地区或栏目文件格式有误。');
-    return { head, reviews, regions, categories };
+    if (!decisions || typeof decisions !== 'object' || Array.isArray(decisions)) throw new Error('投稿审核记录格式有误。');
+    return { head, reviews, regions, categories, decisions };
   }
 
   async function publish(message, change) {
@@ -92,8 +94,9 @@ export function githubSession(token) {
       const edit = change(state);
       if (!edit) return state;
       const parent = await request(`${project}/git/commits/${state.head}`);
-      const entry = { path: edit.path, mode: '100644', type: 'blob', content: `${JSON.stringify(edit.data, null, 2)}\n` };
-      const entries = [entry];
+      const updates = { [edit.path]: edit.data };
+      if (edit.decisions) updates[decisionsPath] = edit.decisions;
+      const entries = Object.entries(updates).map(([path, data]) => ({ path, mode: '100644', type: 'blob', content: `${JSON.stringify(data, null, 2)}\n` }));
       for (const image of edit.images ?? []) {
         const { sha } = await request(`${project}/git/blobs`, 'POST', { content: image.base64, encoding: 'base64' });
         entries.push({ path: image.path, mode: '100644', type: 'blob', sha });
@@ -112,7 +115,8 @@ export function githubSession(token) {
           throw new Error('暂时无法确认是否已发布，请刷新列表后核对，再重试。');
         }
       }
-      return { ...state, head: commit.sha, published: commit.sha, [paths[edit.path]]: edit.data };
+      const changed = Object.fromEntries(Object.entries(updates).map(([path, value]) => [paths[path], value]));
+      return { ...state, ...changed, head: commit.sha, published: commit.sha };
     }
   }
 

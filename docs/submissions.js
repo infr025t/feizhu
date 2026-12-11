@@ -1,0 +1,68 @@
+import { diningServiceLabels } from './dining-service.js?v=20261211-1';
+
+const github = 'https://github.com/infr025t/feizhu/issues';
+const api = 'https://api.github.com/repos/infr025t/feizhu/issues';
+const prefix = '[食评投稿]';
+const marker = '<!-- feizhu-review:v1 -->';
+export const submissionKinds = { ...diningServiceLabels, packaged: '预包装食品' };
+const fields = { kind: '类型', restaurant: '名称', region: '地区', category: '食品栏目', location: '说明地点', rating: '评分' };
+
+function normalize(input) {
+  const clean = (name) => typeof input[name] === 'string' ? input[name].trim() : '';
+  const kind = clean('kind');
+  const restaurant = clean('restaurant');
+  const location = clean('location');
+  const body = clean('body');
+  const region = clean('region');
+  const category = clean('category');
+  const ratingText = clean('rating');
+  const rating = Number(ratingText);
+  const dining = kind === 'dining' || kind === 'both';
+  const validFields = [[restaurant, 100], [location, 80], [region, 45], [category, 100]]
+    .every(([value, limit]) => value.length <= limit && !/[\r\n]/.test(value));
+  if (!Object.hasOwn(submissionKinds, kind) || !restaurant || !validFields || !body || body.length > 6000 ||
+      (dining && (!region || !location)) || (kind === 'packaged' && !category) ||
+      !/^\d+(?:\.\d)?$/.test(ratingText) || rating < 0 || rating > 10) {
+    throw new Error('请检查名称、地区或栏目、评分和评价正文。');
+  }
+  return { kind, restaurant, region: dining ? region : '', category: kind === 'packaged' ? category : '', location, rating, body };
+}
+
+export function prepareSubmission(input) {
+  const review = normalize(input);
+  const lines = [marker, ...Object.entries(fields).map(([key, label]) => `${label}：${key === 'kind' ? submissionKinds[review.kind] : review[key]}`)];
+  const body = `${lines.join('\n')}\n\n---\n\n${review.body}`;
+  const url = new URL(`${github}/new`);
+  url.searchParams.set('title', `${prefix} ${review.restaurant}`);
+  const blankUrl = url.href;
+  url.searchParams.set('body', body);
+  return { body, url: url.href.length <= 7500 ? url.href : null, blankUrl };
+}
+
+export function parseSubmission(issue) {
+  if (issue.pull_request || !Number.isSafeInteger(issue.number) || issue.number <= 0 || !issue.title?.startsWith(prefix)) return null;
+  let review = null;
+  const body = issue.body?.replace(/\r\n/g, '\n') ?? '';
+  const split = body.indexOf('\n\n---\n\n');
+  if (body.startsWith(`${marker}\n`) && split >= 0) {
+    const rows = body.slice(marker.length + 1, split).split('\n');
+    const input = Object.fromEntries(Object.entries(fields).map(([key, label]) => [key, rows.find((row) => row.startsWith(`${label}：`))?.slice(label.length + 1)]));
+    input.kind = Object.keys(submissionKinds).find((kind) => submissionKinds[kind] === input.kind);
+    input.body = body.slice(split + '\n\n---\n\n'.length);
+    try { review = normalize(input); } catch { /* The reviewer can read and enter the original manually. */ }
+  }
+  return { number: issue.number, url: `${github}/${issue.number}`, author: issue.user?.login ?? '', title: issue.title, review };
+}
+
+export async function listSubmissions() {
+  const submissions = [];
+  for (let page = 1; ; page += 1) {
+    const url = new URL(api);
+    url.search = new URLSearchParams({ state: 'open', per_page: '100', page: String(page) });
+    const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error('暂时无法读取 GitHub 投稿，请稍后重试。');
+    const issues = await response.json();
+    submissions.push(...issues.map(parseSubmission).filter(Boolean));
+    if (issues.length < 100) return submissions;
+  }
+}

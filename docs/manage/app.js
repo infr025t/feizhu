@@ -1,7 +1,9 @@
-import { categoriesPath, githubSession } from './github.js?v=3';
-import { compressPicture, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=5';
+import { categoriesPath, decisionsPath, githubSession } from './github.js?v=4';
+import { compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=6';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
+import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261211-3';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -11,6 +13,7 @@ const regionForm = $('region-form');
 const categoryForm = $('category-form');
 const places = regionForm.elements;
 const search = $('search');
+const inbox = $('inbox');
 let session;
 let state;
 let draft;
@@ -20,6 +23,8 @@ let countries;
 let cities = [];
 let atlasRequest = 0;
 let stateVersion = 0;
+let draftPhotos = [];
+let submissions = [];
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -142,12 +147,49 @@ $('reload').addEventListener('click', async (event) => {
 });
 search.addEventListener('input', () => render());
 
-function openReview(review) {
-  draft = review ? { previous: review, id: review.id, createdAt: review.createdAt } : { id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+function renderPhotoPreviews() {
+  const list = $('photo-previews');
+  list.hidden = draftPhotos.length === 0;
+  list.replaceChildren(...draftPhotos.map((photo, index) => {
+    const item = node('li', '');
+    const image = node('img', '');
+    image.src = photo.url ?? `../${photo.path.slice(2)}`;
+    image.alt = `配图 ${index + 1}`;
+    const remove = node('button', `移除第 ${index + 1} 张`, 'flat');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      if (photo.url) URL.revokeObjectURL(photo.url);
+      draftPhotos.splice(draftPhotos.indexOf(photo), 1);
+      renderPhotoPreviews();
+      (list.querySelectorAll('button')[index] ?? reviewForm.elements.image).focus();
+    });
+    item.append(image, remove);
+    return item;
+  }));
+}
+
+function resetPhotos(review) {
+  for (const photo of draftPhotos) if (photo.url) URL.revokeObjectURL(photo.url);
+  draftPhotos = reviewImagePaths(review).map((path) => ({ path }));
+  renderPhotoPreviews();
+}
+
+reviewForm.elements.image.addEventListener('change', (event) => {
+  const input = event.currentTarget;
+  for (const file of input.files) draftPhotos.push({ file, url: URL.createObjectURL(file) });
+  input.value = '';
+  renderPhotoPreviews();
+});
+$('review-editor').addEventListener('close', () => resetPhotos());
+
+function openReview(review, submission) {
+  draft = review && !submission ? { previous: review, id: review.id, createdAt: review.createdAt }
+    : { id: crypto.randomUUID(), createdAt: new Date().toISOString(), submission };
   reviewForm.reset();
   $('review-error').textContent = '';
-  $('review-title').textContent = review ? '编辑评价' : '新增评价';
-  $('remove-image').hidden = !review?.image && !review?.images?.length;
+  $('review-title').textContent = submission ? '审核投稿' : review ? '编辑评价' : '新增评价';
+  reviewForm.querySelector('[type="submit"]').textContent = submission ? '通过审核并发布' : '保存并发布';
+  resetPhotos(review);
   const { elements } = reviewForm;
   options(elements.region, regionNames(state).map((name) => ({ id: name, name })), '请选择地区');
   options(elements.category, categoryOptions(state.categories), '请选择食品栏目');
@@ -156,7 +198,7 @@ function openReview(review) {
     elements.body.value = reviewBody(review);
     elements.rating.value = ratingOutOfTen(review);
     elements.example.checked = review.example === true;
-    elements.kind.value = diningService(review) ?? 'packaged';
+    elements.kind.value = review.kind ?? diningService(review) ?? 'packaged';
     elements.category.value = review.category ?? '';
     elements.groupManaged.checked = review.groupManaged === true;
   }
@@ -164,6 +206,78 @@ function openReview(review) {
   $('review-editor').showModal();
 }
 $('new-review').addEventListener('click', () => openReview());
+
+function renderInbox(message) {
+  const pending = submissions.filter(({ number }) => !state.decisions[number]);
+  $('inbox-status').textContent = message ?? (pending.length ? `${pending.length} 篇待审核` : '暂无待审核投稿。');
+  $('inbox-list').replaceChildren(...pending.map(({ number, url, author, title, review }) => {
+    const item = node('li', '', 'record');
+    const source = node('a', '查看原稿与附件');
+    source.href = url;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    const meta = node('p', [author && `@${author}`, `#${number}`, review && submissionKinds[review.kind]].filter(Boolean).join(' · ') + ' · ', 'meta');
+    meta.append(source);
+    item.append(node('h3', review?.restaurant ?? title), meta);
+    if (review) {
+      const copy = node('details', '');
+      copy.append(node('summary', `${review.rating.toFixed(1)} 分 · 阅读评价`), node('p', review.body, 'inbox-copy'));
+      item.append(copy);
+    }
+    const actions = node('div', '', 'card-actions');
+    const reject = node('button', '不采用', 'quiet-danger');
+    const edit = node('button', review ? '编辑并审核' : '手动录入', 'primary');
+    reject.type = edit.type = 'button';
+    reject.addEventListener('click', () => rejectSubmission(number));
+    edit.addEventListener('click', () => {
+      inbox.close();
+      openReview(review ? { ...review, ratingScale: 10 } : undefined, number);
+    });
+    actions.append(reject, edit);
+    item.append(actions);
+    return item;
+  }));
+}
+
+function lockInbox(locked) {
+  inbox.querySelectorAll('button').forEach((button) => { button.disabled = locked; });
+}
+
+async function loadInbox() {
+  const account = session;
+  $('inbox-list').replaceChildren();
+  $('inbox-status').textContent = '正在读取投稿…';
+  lockInbox(true);
+  try {
+    const [latest, incoming] = await Promise.all([account.refresh(), listSubmissions()]);
+    if (session !== account) return;
+    state = latest;
+    stateVersion += 1;
+    submissions = incoming;
+    render();
+    renderInbox();
+  } catch (error) {
+    $('inbox-status').textContent = error.message || '暂时无法读取投稿。';
+  } finally { lockInbox(false); }
+}
+
+async function rejectSubmission(number) {
+  lockInbox(true);
+  $('inbox-status').textContent = '正在保存审核结果…';
+  stateVersion += 1;
+  try {
+    state = await session.publish('Decline review submission', (current) => ({
+      path: decisionsPath,
+      data: decideSubmission(current, number, 'declined'),
+    }));
+    renderInbox(`投稿 #${number} 已标为不采用。`);
+  } catch (error) {
+    $('inbox-status').textContent = error.message;
+  } finally { lockInbox(false); }
+}
+
+$('open-inbox').addEventListener('click', () => { inbox.showModal(); loadInbox(); });
+$('reload-inbox').addEventListener('click', loadInbox);
 
 function showField(row, visible) {
   row.hidden = !visible;
@@ -258,7 +372,7 @@ places.city.addEventListener('change', showCityFields);
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', (event) => {
-    if (dialog.querySelector('[type="submit"]').disabled) event.preventDefault();
+    if (dialog.querySelector('[type="submit"]')?.disabled || dialog.querySelector('[data-close]').disabled) event.preventDefault();
   });
 }
 
@@ -295,13 +409,22 @@ async function submit(event, errorMessage, successMessage, operation) {
 
 reviewForm.addEventListener('submit', (event) => submit(event, $('review-error'), '评价已提交，等待公开网页更新。', async () => {
   const selected = new Map();
-  for (const file of reviewForm.elements.image.files) {
-    const photo = await compressPicture(file);
-    selected.set(photo.path, photo);
+  const paths = [];
+  for (const photo of draftPhotos) {
+    if (photo.file) {
+      const upload = await compressPicture(photo.file);
+      selected.set(upload.path, upload);
+      paths.push(`./${upload.path.slice('docs/'.length)}`);
+    } else {
+      paths.push(photo.path);
+    }
   }
-  const photos = [...selected.values()];
-  const review = reviewFields(reviewForm, photos, draft);
-  return session.publish(draft.previous ? 'Update restaurant review' : 'Add restaurant review', (current) => updateReview(current, review, draft.previous, photos));
+  const review = reviewFields(reviewForm, paths, draft);
+  const message = draft.submission ? `Publish review submission #${draft.submission}` : draft.previous ? 'Update restaurant review' : 'Add restaurant review';
+  return session.publish(message, (current) => {
+    const update = updateReview(current, review, draft.previous, [...selected.values()]);
+    return draft.submission ? { ...update, decisions: decideSubmission(current, draft.submission, 'approved') } : update;
+  });
 }));
 
 regionForm.addEventListener('submit', (event) => submit(event, $('region-error'), '地区已提交，等待公开网页更新。', async () => {

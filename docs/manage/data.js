@@ -1,5 +1,6 @@
-import { regionsPath, reviewsPath } from './github.js?v=3';
+import { regionsPath, reviewsPath } from './github.js?v=4';
 import { isRegionalReview } from '../dining-service.js?v=20261211-1';
+import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
 
 const university = '大学城';
 const exampleSuffix = /(?:（示例）)+$/;
@@ -19,7 +20,7 @@ export function reviewBody(review) {
   return review.example ? review.body.replace(exampleSuffix, '').trimEnd() : review.body;
 }
 
-export function reviewFields(form, photos, { id, createdAt, previous }) {
+export function reviewFields(form, photoPaths, { id, createdAt, previous, submission }) {
   const values = new FormData(form);
   const example = values.has('example');
   let body = values.get('body').trim();
@@ -38,18 +39,25 @@ export function reviewFields(form, photos, { id, createdAt, previous }) {
   }
   const groupManaged = values.has('groupManaged');
   const review = { ...previous, id, createdAt, restaurant, location, body, rating, ratingScale: 10, region, example, groupManaged };
+  if (submission) review.submissionIssue = submission;
   if (category) review.category = category;
   else delete review.category;
   if (deliveryOnly) review.deliveryOnly = true;
   else delete review.deliveryOnly;
   if (dining) review.campusDelivery = kind === 'both';
   else delete review.campusDelivery;
-  if (photos.length || values.has('removeImage')) {
+  const images = [...new Set(photoPaths)];
+  if (!sameRecord(images, reviewImagePaths(previous))) {
     delete review.image;
     delete review.images;
-    if (photos.length) review.images = photos.map(({ path }) => `./${path.slice('docs/'.length)}`);
+    if (images.length) review.images = images;
   }
   return review;
+}
+
+export function decideSubmission(state, number, outcome) {
+  if (state.decisions[number]) throw new Error('这篇投稿已处理，请刷新审核列表。');
+  return { ...state.decisions, [number]: outcome };
 }
 
 function sameRecord(a, b) {

@@ -74,6 +74,15 @@ dialog::backdrop { background: #16332dd0; }
 .wide { grid-column: 1 / -1; }
 .check { display: flex; align-items: center; gap: .45rem; min-height: 2.5rem; }
 .check input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--pine); }
+.photo-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.photo-previews li { display: grid; gap: .35rem; padding: .35rem; border: 1px solid var(--line); border-radius: .65rem; }
+.photo-previews img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: var(--mint); border-radius: .4rem; }
+.photo-previews button { font-size: .82rem; }
+.inbox-list { display: grid; gap: .7rem; padding: 0; margin: .65rem 0; list-style: none; }
+.inbox-list .meta a { display: inline-block; padding-block: .35rem; }
+.inbox-copy { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .4rem; }
+.inbox-list summary { cursor: pointer; color: var(--pine); font-weight: 680; }
+.inbox-list .card-actions { flex-wrap: wrap; }
 .dialog-actions { display: flex; justify-content: end; gap: .6rem; margin-top: .85rem; }
 .instructions { line-height: 1.7; overflow-wrap: anywhere; }
 .instructions h2 { margin-block: 1.7rem .55rem; }

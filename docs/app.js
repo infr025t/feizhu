@@ -1,6 +1,9 @@
 import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261210-7';
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
+import { reviewImagePaths } from './review-photos.js?v=20261211-3';
+import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-3';
+import { categoryOptions } from './packaged-catalog.js?v=2';
 
 const MAX_RATING = 10;
 const main = document.querySelector('main');
@@ -17,6 +20,7 @@ const titles = {
   university: '大学城评价',
   regions: '其他地区',
   packaged: '预包装食品',
+  submit: '在线投稿',
   delivery: '大学城外卖',
   group: '群聊入口',
   today: '今天吃什么',
@@ -133,13 +137,6 @@ function ratingBox(rating) {
 
 const reviewPlaceholder = './assets/review-placeholder.png';
 
-function reviewImagePaths(review) {
-  const images = Array.isArray(review.images) ? review.images : [];
-  return [...new Set([review.image, ...images].filter((path) => (
-    typeof path === 'string' && /^\.\/assets\/reviews\/[a-f0-9]{64}\.(?:webp|jpg)$/.test(path)
-  )))];
-}
-
 function reviewPhoto(path, description, detail = false) {
   const image = element('img', detail ? 'review-photo' : 'post-image');
   image.alt = path ? description : '';
@@ -211,6 +208,7 @@ async function home() {
         <span class="spark spark-left" aria-hidden="true"></span><span class="spark spark-right" aria-hidden="true"></span>
         <h1>肥猪俱乐部<span lang="en">webpage</span></h1>
         <p>记录黎安大学城周边的餐厅，分享平时吃到的好味道。</p>
+        <a class="primary-button" href="./?view=submit">在线投稿</a>
       </div>
     </section>
     <div class="frame home-grid">
@@ -459,6 +457,82 @@ async function packagedPage() {
   }
 }
 
+async function submissionPage() {
+  const section = subpage(titles.submit, '填写评价后，用 GitHub 账号确认提交。原稿在 GitHub 公开，审核通过后才会展示在肥猪俱乐部。');
+  const panel = element('div', 'submission-panel');
+  panel.innerHTML = `
+    <form class="submission-form">
+      <label>评价类型<select name="kind"></select></label>
+      <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
+      <label class="wide">店铺或食品名称<input name="restaurant" maxlength="100" required></label>
+      <label class="wide" id="submission-region">地区<select name="region" required></select></label>
+      <label class="wide" id="submission-category" hidden>食品栏目<select name="category" disabled></select></label>
+      <label class="wide"><span id="submission-location">显示地点</span><input name="location" maxlength="80" required></label>
+      <label class="wide">评价正文<textarea name="body" rows="7" maxlength="6000" required placeholder="可以写口味、价格、分量和体验。请避免填写手机号等个人信息。"></textarea></label>
+      <p class="wide submission-message" role="status" id="submission-status">正在读取地区和栏目…</p>
+      <div class="wide"><button class="primary-button" type="submit" disabled>前往 GitHub 提交</button></div>
+    </form>
+    <div class="submission-copy" hidden>
+      <p>稿件较长。请先复制原稿，再到 GitHub 粘贴到正文并提交。</p>
+      <label>投稿原稿<textarea rows="6" readonly></textarea></label>
+      <button type="button" class="primary-button">复制原稿</button>
+      <a class="text-link" target="_blank" rel="noopener noreferrer">打开 GitHub 投稿页</a>
+    </div>`;
+  section.append(panel);
+  const form = panel.querySelector('form');
+  const inputs = form.elements;
+  const send = form.querySelector('[type="submit"]');
+  const status = panel.querySelector('#submission-status');
+  const copy = panel.querySelector('.submission-copy');
+  inputs.kind.replaceChildren(...Object.entries(submissionKinds).map(([id, name]) => new Option(name, id)));
+
+  function selectKind() {
+    const packaged = inputs.kind.value === 'packaged';
+    const dining = !packaged && inputs.kind.value !== 'delivery';
+    panel.querySelector('#submission-region').hidden = inputs.region.disabled = !dining;
+    panel.querySelector('#submission-category').hidden = inputs.category.disabled = !packaged;
+    inputs.category.required = packaged;
+    inputs.location.required = dining;
+    panel.querySelector('#submission-location').textContent = dining ? '显示地点' : packaged ? '购买地点或渠道（选填）' : '配送范围或下单方式（选填）';
+  }
+
+  selectKind();
+  inputs.kind.addEventListener('change', selectKind);
+  form.addEventListener('input', () => { copy.hidden = true; });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      const prepared = prepareSubmission(Object.fromEntries(new FormData(form)));
+      if (prepared.url) {
+        location.assign(prepared.url);
+      } else {
+        copy.querySelector('textarea').value = prepared.body;
+        copy.querySelector('a').href = prepared.blankUrl;
+        copy.hidden = false;
+        copy.querySelector('button').focus();
+      }
+    } catch (error) { status.textContent = error.message; }
+  });
+  copy.querySelector('button').addEventListener('click', async () => {
+    const text = copy.querySelector('textarea');
+    try {
+      await navigator.clipboard.writeText(text.value);
+      status.textContent = '原稿已复制。';
+    } catch {
+      text.focus();
+      text.select();
+      status.textContent = '请复制选中的原稿。';
+    }
+  });
+  try {
+    const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson('./packaged.json')]);
+    inputs.region.replaceChildren(new Option('请选择地区', ''), ...[UNIVERSITY, ...regions].map((name) => new Option(name, name)));
+    inputs.category.replaceChildren(new Option('请选择食品栏目', ''), ...categoryOptions(categories).map(({ id, name }) => new Option(name, id)));
+    send.disabled = false;
+    status.textContent = '';
+  } catch { status.textContent = '读取地区或栏目失败，请刷新后重试。'; }
+}
+
 async function detail() {
   const section = element('section', 'frame subpage review-page');
   const content = element('div');
@@ -573,6 +647,7 @@ else if (view === 'university') universityListings();
 else if (view === 'regions') regionsPage();
 else if (view === 'packaged') packagedPage();
 else if (view === 'delivery') deliveryListings();
+else if (view === 'submit') submissionPage();
 else if (view === 'group') group();
 else if (view === 'today') today();
 else home();
