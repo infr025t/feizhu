@@ -365,5 +365,19 @@
     "example": false,
     "groupManaged": true,
     "campusDelivery": true
+  },
+  {
+    "id": "a6750270-1a3a-4d24-ba1f-226ba7d1803b",
+    "createdAt": "2026-12-11T04:41:22.890Z",
+    "restaurant": "大伊雅美",
+    "location": "京东",
+    "body": "我觉得还是不错的，第一次喝日本烧酒。明明是芋烧酒但是能喝出很明显的荔枝香气，果香也不劣质。缺点是虽然只有25度但是有点辣喉咙",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "alcohol",
+    "image": "./assets/reviews/927100efc65b9fa474ea6b6a93ef6727f56845224e924e790f30d7c9e03fd388.webp"
   }
 ]
