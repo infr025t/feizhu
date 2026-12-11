@@ -519,5 +519,19 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/ac079072f75e5bf439b65eab246b0b078cf39be915c9b035cc3481e9df5c77e0.webp"
+  },
+  {
+    "id": "3d0a1c9d-eb2f-4136-aa27-5241990924cd",
+    "createdAt": "2026-12-11T05:27:33.958Z",
+    "restaurant": "生活二区食堂二楼猪脚饭",
+    "location": "生活二区食堂",
+    "body": "这家勉勉强强，没有林记好吃，而且给的肉量阴晴不定，有时偏多有时偏少。不过好处是会送例汤，虽然有时候这个例汤胡椒粉味会很重。",
+    "rating": 6.9,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/b2e8a239bb4f75a3b4b341cee52fccf2524cdd2ce334e9e0928bf65334439c99.webp"
   }
 ]
