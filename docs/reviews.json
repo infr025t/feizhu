@@ -477,5 +477,19 @@
     "groupManaged": true,
     "campusDelivery": false,
     "image": "./assets/reviews/724dc5757786917e8c955ced6924dde871a60dd4cf4d7b7318990f195d59ed19.webp"
+  },
+  {
+    "id": "8ba3817c-92cb-4d83-a69f-80deef6efc17",
+    "createdAt": "2026-12-11T05:03:07.572Z",
+    "restaurant": "山姆德式小麦精酿",
+    "location": "山姆小时达",
+    "body": "神！无需多言。非常好喝我非常喜欢的一种啤酒，可惜海南因为没有山姆买不到。",
+    "rating": 9,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "alcohol",
+    "image": "./assets/reviews/aae5092a95b741e10a527f494f7b453a844624a9a2239bc932e13692d4803818.webp"
   }
 ]
