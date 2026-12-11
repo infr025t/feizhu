@@ -463,5 +463,19 @@
     "groupManaged": true,
     "category": "soft-drinks",
     "image": "./assets/reviews/75077a04ad54ddd6ea895497dd833cd07ef92d17afd04d69f1f6b22a8df6fd43.webp"
+  },
+  {
+    "id": "2ff1814b-d820-4fad-9c23-1dc200099685",
+    "createdAt": "2026-12-11T05:01:07.347Z",
+    "restaurant": "生活三区食堂麻辣拌",
+    "location": "生活三区食堂",
+    "body": "还不错，麻酱味道很重，价格也便宜，不过和张亮麻辣烫选的话我还是选择张亮麻辣烫，这家肉菜有点少了。",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": false,
+    "image": "./assets/reviews/724dc5757786917e8c955ced6924dde871a60dd4cf4d7b7318990f195d59ed19.webp"
   }
 ]
