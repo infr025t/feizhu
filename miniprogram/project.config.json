@@ -1,9 +1,9 @@
 {
   "description": "肥猪俱乐部微信小程序",
   "projectname": "feizhu-wechat",
-  "appid": "touristappid",
+  "appid": "wxafd1cc69a999b5b9",
   "compileType": "miniprogram",
-  "miniprogramRoot": "src/",
+  "miniprogramRoot": "dist/",
   "setting": {
     "urlCheck": true,
     "es6": true

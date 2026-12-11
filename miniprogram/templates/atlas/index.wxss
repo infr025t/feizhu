@@ -1,0 +1,25 @@
+.atlas-panel { margin-bottom: 24rpx; }
+.atlas-stage { position: relative; margin: 12rpx 0; }
+.atlas-stage canvas { width: 100%; height: 480rpx; border-radius: 18rpx; }
+.map-back { position: absolute; left: 12rpx; top: 12rpx; font-size: 22rpx; }
+.breadcrumb { font-size: 25rpx; color: var(--green); }
+.count { display: inline-block; margin-bottom: 12rpx; }
+.choose { font-size: 27rpx; }
+.places { display: flex; align-items: center; flex-wrap: wrap; gap: 9rpx; margin-top: 10rpx; }
+.geography { display: grid; gap: 12rpx; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.geo-group { border-top: 1rpx solid var(--line); margin-top: 12rpx; padding-top: 12rpx; }
+.geo-name { font-weight: 800; margin-bottom: 9rpx; }
+.province { padding: 9rpx; border-radius: 6rpx; }
+.province.inactive { color: var(--muted); opacity: .6; }
+.feed { margin-top: 24rpx; }
+.feed-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9rpx; }
+.mode-dock { z-index: 9; position: fixed; left: 16rpx; top: 155rpx; width: 65rpx; height: 65rpx; overflow: hidden; background: var(--card); border: 1rpx solid var(--line); border-radius: 50%; transition: left .24s, top .24s, width .24s, height .24s, border-radius .24s; }
+.mode-dock.expanded { left: 0; top: 0; width: 70%; height: 100%; border-radius: 0 24rpx 24rpx 0; }
+.mode-ball { position: absolute; inset: 0; text-align: center; line-height: 65rpx; font-size: 32rpx; color: var(--green); transition: opacity .14s; }
+.expanded .mode-ball { opacity: 0; pointer-events: none; }
+.mode-over { position: fixed; z-index: 8; inset: 0; background: rgba(15,26,20,.5); opacity: 0; visibility: hidden; transition: opacity .24s, visibility 0s .24s; }
+.mode-over.visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+.mode-drawer { padding: 40rpx; min-width: 290rpx; opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+.expanded .mode-drawer { opacity: 1; visibility: visible; transition-delay: .1s, 0s; }
+.mode-drawer button { margin: 15rpx 0; }
+@media (max-width: 420px) { .geography { grid-template-columns: 1fr; } }

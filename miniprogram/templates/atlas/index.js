@@ -1,0 +1,117 @@
+import { bindCanvas } from './canvas.js';
+import { geographicGroups, locate, postsAt } from './atlas-data.js';
+import { distinctStores, filterKey, matching, navigation, openReview, themeKey } from '../shared/model.js';
+
+const groups = geographicGroups();
+const locations = new Map([...groups.places, ...groups.unplaced].map((place) => [place.id, place]));
+
+Page({
+  data: {
+    view: 'regions', navigation, dark: false, mode: 'map', menu: false,
+    domestic: groups.domestic.map(({ id, name, provinces }) => ({ id, name, provinces: provinces.map(({ id, name, locations }) => ({ id, name, locations })) })),
+    foreign: groups.foreign, unplaced: groups.unplaced,
+    trail: [], choices: [], leaf: null, query: '', groupOnly: false, sortBy: 0, ascending: false, items: [],
+    sortOptions: ['按发布时间排序', '按评分排序'],
+  },
+
+  onLoad() {
+    this.trail = [];
+    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly: !!wx.getStorageSync(filterKey) });
+    this.showMap();
+  },
+  onReady() { this.startCanvas(); },
+  onShow() {
+    const dark = wx.getStorageSync(themeKey) === 'dark';
+    this.setData({ dark, groupOnly: !!wx.getStorageSync(filterKey) });
+    if (this.data.mode === 'map') this.map?.show(this.scene, dark);
+    this.filter();
+  },
+  onResize() { if (this.data.mode === 'map') this.startCanvas(); },
+  onUnload() { this.map?.destroy(); },
+
+  switchView(event) {
+    const view = event.currentTarget.dataset.view;
+    if (view !== 'regions') wx.reLaunch({ url: `/pages/home/index?view=${view}` });
+  },
+
+  toggleTheme() {
+    const dark = !this.data.dark;
+    wx.setStorageSync(themeKey, dark ? 'dark' : 'light');
+    this.setData({ dark });
+    if (this.data.mode === 'map') this.map?.show(this.scene, dark);
+  },
+
+  startCanvas() {
+    this.createSelectorQuery().select('#atlas-canvas').fields({ node: true, size: true }).exec((results) => {
+      const canvas = results?.[0];
+      if (!canvas?.node || this.data.mode !== 'map') return;
+      this.map?.destroy();
+      const pixelRatio = (wx.getWindowInfo?.() || wx.getSystemInfoSync()).pixelRatio;
+      this.map = bindCanvas(canvas.node, canvas.width, canvas.height, pixelRatio);
+      this.map.show(this.scene, this.data.dark);
+    });
+  },
+
+  showMap() {
+    this.scene = locate(this.trail);
+    const { leaf, options } = this.scene;
+    this.setData({ trail: ['世界地图', ...this.trail.map(({ name }) => name)], leaf: leaf ? { name: leaf.name, stores: leaf.stores } : null,
+      choices: options.map(({ name, stores, disabled }) => `${name}${disabled ? '（暂无收录）' : stores !== undefined ? ` · ${stores} 家店铺` : ''}`),
+      query: '' });
+    this.selected = leaf;
+    this.map?.show(this.scene, this.data.dark);
+    this.filter();
+  },
+
+  choose(item) {
+    if (!item || item.disabled || this.scene.leaf) return;
+    this.trail.push(item);
+    this.showMap();
+  },
+  pick(event) { this.choose(this.scene.options[Number(event.detail.value)]); },
+  tapMap(event) { this.choose(this.map?.hit(event.detail)); },
+  back() { if (this.trail.length) { this.trail.pop(); this.showMap(); } },
+  resetMap() { this.trail = []; this.showMap(); },
+
+  changeMode(event) {
+    const mode = event.currentTarget.dataset.mode;
+    this.setData({ menu: false, mode, query: '' }, () => { if (mode === 'map') this.startCanvas(); });
+    if (mode === 'map') this.showMap();
+    else { this.map?.destroy(); this.map = null; this.clearPlace(); }
+  },
+
+  toggleMenu() { this.setData({ menu: !this.data.menu }); },
+  closeMenu() { this.setData({ menu: false }); },
+  openPlace(event) {
+    const location = locations.get(event.currentTarget.dataset.id);
+    if (!location) return;
+    this.selected = location;
+    this.setData({ leaf: { name: location.name, stores: distinctStores(postsAt(location)) }, query: '' });
+    this.filter();
+  },
+  clearPlace() {
+    this.selected = null;
+    this.setData({ leaf: null, query: '' });
+    this.filter();
+  },
+  queryInput(event) { this.setData({ query: event.detail.value }); this.filter(); },
+  changeFilter(event) {
+    const groupOnly = event.detail.value.length > 0;
+    wx.setStorageSync(filterKey, groupOnly);
+    this.setData({ groupOnly });
+    this.filter();
+  },
+  sort(event) { this.setData({ sortBy: Number(event.detail.value), ascending: false }); this.filter(); },
+  direction() { this.setData({ ascending: !this.data.ascending }); this.filter(); },
+  filter() {
+    const { mode, sortBy, query, groupOnly, ascending } = this.data;
+    const items = mode === 'map' && !this.selected ? [] : matching(postsAt(this.selected), query, groupOnly);
+    if (!this.selected) {
+      const sign = ascending ? 1 : -1;
+      items.sort((a, b) => sign * (sortBy === 0 ? a.time - b.time : a.rating - b.rating) || b.time - a.time);
+    }
+    this.setData({ items });
+  },
+  viewReview(event) { openReview(event.currentTarget.dataset.id); },
+  onShareAppMessage() { return { title: '其他地区 · 肥猪俱乐部', path: '/atlas/index' }; },
+});

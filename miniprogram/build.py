@@ -1,0 +1,159 @@
+import json
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT.parent / 'docs'
+DIST = ROOT / 'dist'
+PHOTO = re.compile(r'\./assets/reviews/([a-f0-9]{64}\.(?:webp|jpg))\Z')
+PACKAGE_LIMIT = 2_000_000
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+def module(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('export default ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
+
+
+def make_jpeg(source, output, size, crop=None):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(source) as original:
+        image = ImageOps.exif_transpose(original)
+        if crop:
+            image = image.crop(crop)
+        image.thumbnail(size, Image.Resampling.LANCZOS)
+        image.convert('RGB').save(output, format='JPEG', quality=87 if not crop else 98, optimize=True)
+
+
+def review_paths(review):
+    images = review.get('images')
+    values = [review.get('image'), *(images if isinstance(images, list) else [])]
+    paths = []
+    for value in values:
+        match = PHOTO.fullmatch(value) if isinstance(value, str) else None
+        if match and match.group(1) not in paths and (WEB / 'assets/reviews' / match.group(1)).is_file():
+            paths.append(match.group(1))
+    return paths
+
+
+def photos_and_details(stage, reviews):
+    names = {review['id']: review_paths(review) for review in reviews}
+    package_assets, package_posts, size = set(), [], 0
+    packages = []
+
+    def flush():
+        package = f'details{len(packages)}'
+        route = f'/{package}/index'
+        target = stage / package
+        shutil.copytree(ROOT / 'templates/detail', target)
+        for name in sorted(package_assets):
+            (target / 'assets').mkdir(exist_ok=True)
+            shutil.copyfile(WEB / 'assets/reviews' / name, target / 'assets' / name)
+        for review in package_posts:
+            review['detailRoute'] = route
+            review['photos'] = [f'/{package}/assets/{name}' for name in names[review['id']]]
+        packages.append({'root': package, 'pages': ['index']})
+
+    for review in reviews:
+        attachments = names[review['id']]
+        added = sum((WEB / 'assets/reviews' / name).stat().st_size for name in attachments if name not in package_assets)
+        if package_posts and size + added > 1_760_000:
+            flush()
+            package_assets, package_posts, size = set(), [], 0
+            added = sum((WEB / 'assets/reviews' / name).stat().st_size for name in attachments)
+        if added > 1_760_000:
+            raise ValueError(f"{review['id']} 的原图超过微信单个分包容量，请压缩该帖配图后重新构建。")
+        package_assets.update(attachments)
+        package_posts.append(review)
+        size += added
+        review['thumb'] = '/assets/placeholder.jpg'
+        if attachments:
+            source = attachments[0]
+            thumb = f'{source.rsplit(".", 1)[0]}.jpg'
+            path = stage / 'assets/thumbs' / thumb
+            if not path.exists():
+                make_jpeg(WEB / 'assets/reviews' / source, path, (360, 260))
+            review['thumb'] = f'/assets/thumbs/{thumb}'
+    if package_posts:
+        flush()
+    return packages
+
+
+def thin(shape, step):
+    if step == 1:
+        return shape
+    return [[ring[::min(step, max(1, len(ring) // 4))] for ring in polygon] for polygon in shape]
+
+
+def maps(stage):
+    target = stage / 'atlas'
+    shutil.copytree(ROOT / 'templates/atlas', target)
+    world = read(WEB / 'map/world.json')
+    countries = {path.stem: read(path) for path in sorted((WEB / 'map').glob('*.json')) if path.stem != 'world'}
+    for step in [1, 2, 3, 4, 6, 10, 16, 24]:
+        compact = {
+            key: {**country, 'divisions': [{**division, 'shape': thin(division.get('shape') or [], step)} for division in country['divisions']]}
+            for key, country in countries.items()
+        }
+        module(target / 'world.js', [{**country, 'shape': thin(country['shape'], min(step, 3))} for country in world])
+        module(target / 'countries.js', compact)
+        if sum(path.stat().st_size for path in target.rglob('*') if path.is_file()) <= 1_870_000:
+            return {'root': 'atlas', 'pages': ['index']}
+    raise ValueError('地图分包超过微信容量。')
+
+
+def build(stage):
+    shutil.copytree(ROOT / 'src', stage, dirs_exist_ok=True)
+    assets = stage / 'assets'
+    make_jpeg(WEB / 'assets/hainan-chicken.png', assets / 'hero.jpg', (1000, 730))
+    make_jpeg(WEB / 'assets/review-placeholder.png', assets / 'placeholder.jpg', (680, 460))
+    group = read(WEB / 'group.json')
+    qr = WEB / group['qr']
+    crop = group.get('crop')
+    bounds = (crop['left'], crop['top'], crop['left'] + crop['size'], crop['top'] + crop['size']) if crop else None
+    shutil.copyfile(qr, assets / 'group-full.jpg')
+    make_jpeg(qr, assets / 'group-qr.jpg', (890, 890), bounds)
+    reviews = read(WEB / 'reviews.json')
+    packages = photos_and_details(stage, reviews)
+    packages.append(maps(stage))
+    module(stage / 'shared/data.js', {'reviews': reviews, 'regions': read(WEB / 'regions.json'),
+                                     'categories': read(WEB / 'packaged.json'), 'group': group})
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'submissions']:
+        content = (WEB / f'{name}.js').read_text(encoding='utf-8')
+        content = re.sub(r"(from ['\"]\./[^?'\"]+)\?v=[^'\"]+", r'\1', content)
+        (stage / 'shared' / f'{name}.js').write_text(content, encoding='utf-8')
+    config = read(stage / 'app.json')
+    config['subpackages'] = packages
+    write(stage / 'app.json', config)
+    limits = {'main': 0, **{p['root']: 0 for p in packages}}
+    for path in stage.rglob('*'):
+        if path.is_file():
+            root = path.relative_to(stage).parts[0]
+            limits[root if root in limits else 'main'] += path.stat().st_size
+    if max(limits.values()) >= PACKAGE_LIMIT or sum(limits.values()) >= 20_000_000:
+        raise ValueError(f'分包容量超过微信限制：{limits}')
+    print(f'Packaged {len(reviews)} reviews. Bytes by package: {limits}')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(prefix='feizhu-build-', dir=ROOT) as temporary:
+        staged = Path(temporary)
+        build(staged)
+        (staged / '.feizhu-build').touch()
+        if DIST.exists():
+            if DIST.resolve() != ROOT / 'dist' or not (DIST / '.feizhu-build').is_file():
+                raise ValueError(f'拒绝覆盖非本构建脚本输出的目录 {DIST}')
+            shutil.rmtree(DIST)
+        shutil.copytree(staged, DIST)

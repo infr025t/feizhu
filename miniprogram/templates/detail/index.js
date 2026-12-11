@@ -1,0 +1,27 @@
+import { navigation, reviews, themeKey } from '../shared/model.js';
+
+Page({
+  data: { review: null, view: 'detail', navigation, dark: false, photos: [] },
+  onLoad(options) {
+    const review = reviews.find(({ id }) => id === options.review);
+    if (!review) return;
+    const photos = review.photos.length ? review.photos : ['/assets/placeholder.jpg'];
+    this.setData({ review, photos });
+    wx.setNavigationBarTitle({ title: review.restaurant });
+  },
+  onShow() { this.setData({ dark: wx.getStorageSync(themeKey) === 'dark' }); },
+  toggleTheme() {
+    const dark = !this.data.dark;
+    wx.setStorageSync(themeKey, dark ? 'dark' : 'light');
+    this.setData({ dark });
+  },
+  switchView(event) {
+    const view = event.currentTarget.dataset.view;
+    wx.reLaunch({ url: `/pages/home/index?view=${view}` });
+  },
+  preview(event) { wx.previewImage({ current: event.currentTarget.dataset.url, urls: this.data.photos }); },
+  onShareAppMessage() {
+    const review = this.data.review;
+    return { title: review?.restaurant || '肥猪俱乐部', path: review ? `${review.detailRoute}?review=${encodeURIComponent(review.id)}` : '/pages/home/index' };
+  },
+});

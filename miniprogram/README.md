@@ -1,17 +1,16 @@
 # 肥猪俱乐部微信小程序
 
-用微信开发者工具导入包含 `project.config.json` 的 `miniprogram/` 目录。工程用 `web-view` 打开仓库的手机版网页，首页、评价列表、地图、食品栏目、群二维码和抽签沿用同一套页面。网页内容更新后，小程序在下一次加载时读到新版本。
+原生小程序直接运行在微信里。首页、大学城评价、其他地区地图和列表、预包装食品、大学城外卖、群聊、抽签和投稿表单沿用手机版网页的分区和数据。评价、二维码、图片和地图随包发布，浏览时无需配置业务域名。
 
-## 开发者工具预览
+## 构建和预览
 
-1. 以具有该小程序开发权限的微信账号登录开发者工具，在项目详情填写 AppID。仓库配置中的 `touristappid` 是导入占位值。
-2. 工程默认指向当前 GitHub Pages 网站。开发阶段可用开发者工具的「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」选项试跑。
-3. 首页路由是 `pages/site/index`。在自定义编译条件中加入 `view=delivery` 可直接打开大学城外卖，加入 `view=submit` 可直接打开投稿页。`screen=manage` 可打开统一管理端做测试。公开页面分享可保留当前页面、帖子和食品栏目。
+1. 在仓库根目录运行 `python miniprogram/build.py`。如果缺少 Pillow，先运行 `python -m pip install Pillow`。构建产物位于 `miniprogram/dist/`。
+2. 用 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) 导入包含 `project.config.json` 的 `miniprogram/`，并使用有开发权限的微信账号登录。AppID 已填在工程配置里。
+3. 在开发者工具点「编译」，再点「预览」并用微信扫码。从首页试走地区与地图、帖子详情和图片、投稿表单等流程。确认后点「上传」，随后在微信公众平台提交审核。
 
-## 正式提交审核前
+首页路由是 `pages/home/index`。自定义编译条件可用 `view=delivery` 打开大学城外卖，或用 `view=submit` 打开投稿页。
 
-1. 确认小程序主体支持 `web-view`，并准备可由主体验证的 HTTPS 业务域名。将同一份 `docs/` 页面部署到该域名，并把微信提供的域名校验文件放在规定位置。注册及备案以小程序后台的审核结果为准。[腾讯云业务域名配置指南](https://cloud.tencent.com/document/product/1301/100434) · [WebView 域名与主体要求](https://help.aliyun.com/zh/ims/user-guide/how-to-access-h5-sdk-in-wechat-applet)
-2. 将 `src/site.js` 的 `siteBase` 改为该域名下的网页入口，保留末尾的 `/`。可将合规的自定义域名与 GitHub Pages 的同一发布源连接，避免同步两份网页。[GitHub Pages 自定义域名](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages)
-3. 在开发者工具启用业务域名校验，预览并在 iOS、Android 真机核对各页面后，再上传提审。
+## 更新内容与审核投稿
 
-小程序里的投稿表单沿用网页布局。由于 GitHub 投稿确认页属于外部域名，小程序内会生成可复制的投稿链接，供用户在浏览器打开并确认。长稿还可以单独复制原稿。投稿仍进入原来的审核列表。[微信 WebView 外链行为](https://developer.cloud.tencent.com/article/1547952)
+- 网页发布新评价、修改栏目或更新二维码后，更新本地仓库，重新构建并上传新版小程序。已发布的小程序读取随当前版本打包的内容。
+- 投稿者在小程序填写表单，复制投稿链接并在系统浏览器登录 GitHub 确认提交。长稿可另行复制正文。审核和发布继续使用现有网页管理端。

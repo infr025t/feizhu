@@ -1,0 +1,91 @@
+<import src="../../shared/header.wxml" />
+<view class="shell {{dark ? 'dark' : ''}}">
+  <template is="site-header" data="{{view, dark, navigation}}" />
+  <view class="main">
+    <block wx:if="{{view === 'home'}}">
+      <view class="hero">
+        <view class="hero-title">肥猪俱乐部<text>webpage</text></view>
+        <view class="intro">记录黎安大学城周边的餐厅，分享平时吃到的好味道。</view>
+      </view>
+      <view class="section-title">最新帖子</view>
+      <template wx:if="{{latest}}" is="review-card" data="{{review: latest, cover: false, showDate: false}}" />
+      <view class="home-cover" bindtap="switchView" data-view="university">
+        <image src="/assets/hero.jpg" mode="aspectFill" />
+        <view class="home-cover-info">黎安国际教育创新实验区周边<text>大学城评价</text>浏览餐厅</view>
+      </view>
+    </block>
+
+    <block wx:elif="{{view === 'university' || view === 'delivery' || view === 'packaged'}}">
+      <view class="heading">{{view === 'university' ? '大学城评价' : view === 'delivery' ? '大学城外卖' : '预包装食品'}}</view>
+      <view wx:if="{{view === 'delivery'}}" class="notice">已收录 {{deliveryStores}} 家店铺</view>
+      <block wx:if="{{view === 'packaged'}}">
+        <view class="tabs">
+          <view wx:for="{{roots}}" wx:key="id" class="pill {{categoryRoot === item.id ? 'selected' : ''}}" bindtap="categoryTap" data-id="{{item.id}}">{{item.name}}</view>
+        </view>
+        <view wx:if="{{children.length}}" class="tabs">
+          <view wx:for="{{children}}" wx:key="id" class="pill {{category === item.id ? 'selected' : ''}}" bindtap="categoryTap" data-id="{{item.id}}">{{item.name}}</view>
+        </view>
+        <view class="section-title">{{categoryName}}</view>
+      </block>
+      <view class="controls">
+        <input class="search" type="text" value="{{query}}" bindinput="queryInput" placeholder="搜索店铺名称或评价内容" />
+        <checkbox-group bindchange="changeFilter" class="leader-filter"><label><checkbox value="managed" checked="{{groupOnly}}" />仅推送群管理编写</label></checkbox-group>
+      </view>
+      <view wx:if="{{items.length}}" class="grid-feed {{view === 'delivery' ? 'delivery' : ''}}">
+        <block wx:for="{{items}}" wx:key="id"><template is="review-card" data="{{review: item, cover: true, showDate: true}}" /></block>
+      </view>
+      <view wx:else class="panel notice">{{query || groupOnly ? '未找到符合条件的帖子。' : '该栏目暂未发布评价。'}}</view>
+    </block>
+
+    <block wx:elif="{{view === 'group'}}">
+      <view class="heading">群聊入口</view>
+      <view class="panel group-panel">
+        <view class="section-title">{{group.name}}</view>
+        <text class="description">QQ 群号 {{group.number}}</text>
+        <image class="qr" src="/assets/group-qr.jpg" mode="widthFix" bindtap="showGroup" />
+        <button class="quiet" bindtap="copyGroup">复制群号</button>
+      </view>
+    </block>
+
+    <block wx:elif="{{view === 'today'}}">
+      <view class="heading">今天吃什么</view>
+      <view class="panel">
+        <view class="form-row">
+          <view class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{drawRegion}}" bindchange="changeDraw" data-key="drawRegion"><view class="field-box">{{regionNames[drawRegion]}}</view></picker></view>
+          <view class="form-field"><text>随机方式</text><picker range="{{modeNames}}" value="{{drawMode}}" bindchange="changeDraw" data-key="drawMode"><view class="field-box">{{modeNames[drawMode]}}</view></picker></view>
+        </view>
+        <button class="primary" bindtap="draw">{{result ? '再抽一次' : '抽取'}}</button>
+        <view wx:if="{{result}}" class="result" bindtap="viewReview" data-id="{{result.id}}">
+          <text class="description">{{result.displayLocation}}</text><view class="restaurant">{{result.restaurant}}</view><text>{{result.score}} / 10</text><view class="text-link">查看评价</view>
+        </view>
+        <view wx:elif="{{drawEmpty}}" class="notice">该地区还没有可抽取的餐厅。</view>
+      </view>
+      <view wx:if="{{confetti.length}}" class="ribbons"><view wx:for="{{confetti}}" wx:key="id" style="left:{{item.x}}%;background:{{item.color}};animation-delay:{{item.delay}}ms" /></view>
+    </block>
+
+    <block wx:elif="{{view === 'submit'}}">
+      <view class="heading submit-heading">在线投稿</view>
+      <view class="submission panel">
+        <view class="notice">填写评价后，在浏览器用 GitHub 账号确认投稿。通过审核后会显示在网站。</view>
+        <form bindsubmit="submitReview">
+          <view class="form-row">
+            <view class="form-field"><text>评价类型</text><picker range="{{kinds}}" value="{{kindIndex}}" bindchange="changeKind"><view class="field-box">{{kinds[kindIndex]}}</view></picker></view>
+            <view class="form-field"><text>评分（0–10）</text><input class="field-box" name="rating" type="digit" /></view>
+          </view>
+          <view class="form-field"><text>店铺或食品名称</text><input name="restaurant" maxlength="100" class="field-box" /></view>
+          <view wx:if="{{kind === 'dining' || kind === 'both'}}" class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{submissionRegion}}" bindchange="changeSubmission" data-key="submissionRegion"><view class="field-box">{{regionNames[submissionRegion]}}</view></picker></view>
+          <view wx:elif="{{kind === 'packaged'}}" class="form-field"><text>食品栏目</text><picker range="{{foodSections}}" range-key="name" value="{{submissionCategory}}" bindchange="changeSubmission" data-key="submissionCategory"><view class="field-box">{{foodSections[submissionCategory].name}}</view></picker></view>
+          <view class="form-field"><text>{{kind === 'delivery' ? '配送范围或下单方式（选填）' : kind === 'packaged' ? '购买地点或渠道（选填）' : '显示地点'}}</text><input name="location" maxlength="80" class="field-box" /></view>
+          <view class="form-field"><text>评价正文</text><textarea name="body" maxlength="6000" class="field-box" placeholder="请避免填写手机号等个人信息。" /></view>
+          <view wx:if="{{submissionError}}" class="notice">{{submissionError}}</view>
+          <button form-type="submit" class="primary">生成投稿链接</button>
+        </form>
+        <view wx:if="{{handoff}}">
+          <view class="notice">请复制投稿链接，用浏览器打开并登录 GitHub。{{handoff.body ? '再复制原稿并粘贴到 GitHub 正文中。' : '确认内容后提交。'}}</view>
+          <button class="quiet" bindtap="copySubmission" data-key="url">复制投稿链接</button>
+          <button wx:if="{{handoff.body}}" class="quiet" bindtap="copySubmission" data-key="body">复制原稿</button>
+        </view>
+      </view>
+    </block>
+  </view>
+</view>

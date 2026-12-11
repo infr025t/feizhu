@@ -1,0 +1,20 @@
+<import src="../shared/header.wxml" />
+<view class="shell {{dark ? 'dark' : ''}}">
+  <template is="site-header" data="{{view, dark, navigation}}" />
+  <view class="main">
+    <view wx:if="{{review}}" class="review">
+      <view class="meta">
+        <text wx:if="{{review.groupManaged}}" class="author">群管理编写</text>
+        <text wx:if="{{review.serviceLabel}}" class="tag">{{review.serviceLabel}}</text>
+        <text>{{review.displayLocation}}</text>
+        <text wx:if="{{review.example}}" class="example">示例评价</text>
+        <text>{{review.date}}</text>
+      </view>
+      <view class="restaurant">{{review.restaurant}}</view>
+      <view class="rating"><text class="stars">★★★★★</text><text>{{review.score}} / 10</text></view>
+      <view class="review-copy"><text class="full-text">{{review.body}}</text></view>
+      <view class="gallery"><image wx:for="{{photos}}" wx:key="*this" src="{{item}}" mode="widthFix" data-url="{{item}}" bindtap="preview" /></view>
+    </view>
+    <view wx:else class="notice">找不到这篇评价。</view>
+  </view>
+</view>

@@ -2,7 +2,7 @@ import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } 
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-3';
+import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-4';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
 const MAX_RATING = 10;

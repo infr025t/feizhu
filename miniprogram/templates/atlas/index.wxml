@@ -1,0 +1,67 @@
+<import src="../shared/header.wxml" />
+<view class="shell {{dark ? 'dark' : ''}}">
+  <template is="site-header" data="{{view, dark, navigation}}" />
+  <view class="main">
+    <view class="heading">其他地区</view>
+    <view wx:if="{{mode === 'map'}}" class="panel atlas-panel">
+      <view wx:if="{{leaf}}" class="pill count">已收录 {{leaf.stores}} 家店铺</view>
+      <view class="breadcrumb" bindtap="resetMap"><text wx:for="{{trail}}" wx:key="*this">{{index ? ' / ' : ''}}{{item}}</text></view>
+      <view class="atlas-stage">
+        <canvas type="2d" id="atlas-canvas" bindtap="tapMap" />
+        <button class="quiet map-back" bindtap="back" disabled="{{trail.length < 2}}">返回上一级</button>
+      </view>
+      <picker wx:if="{{choices.length}}" range="{{choices}}" bindchange="pick"><view class="field-box choose">选择地图地区 ▾</view></picker>
+      <view wx:if="{{unplaced.length && trail.length === 1}}" class="places">
+        <text class="description">未定位地区</text><text wx:for="{{unplaced}}" wx:key="id" class="pill" data-id="{{item.id}}" bindtap="openPlace">{{item.name}}</text>
+      </view>
+    </view>
+    <view wx:else class="geography">
+      <view class="panel">
+        <view class="section-title">国内</view>
+        <view wx:for="{{domestic}}" wx:key="id" class="geo-group">
+          <view class="geo-name">{{item.name}}</view>
+          <view wx:for="{{item.provinces}}" wx:for-item="province" wx:key="id" class="province {{province.locations.length ? '' : 'inactive'}}">
+            <view>{{province.name}}</view>
+            <view wx:if="{{province.locations.length}}" class="places">
+              <text wx:for="{{province.locations}}" wx:for-item="place" wx:key="id" class="pill" data-id="{{place.id}}" bindtap="openPlace">{{place.name}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="panel">
+        <view class="section-title">国外</view>
+        <view class="description" wx:if="{{!foreign.length}}">暂无收录地区。</view>
+        <view wx:for="{{foreign}}" wx:key="id" class="geo-group">
+          <view class="geo-name">{{item.name}}</view>
+          <view class="places">
+            <text wx:for="{{item.places}}" wx:for-item="place" wx:key="id" class="pill" data-id="{{place.id}}" bindtap="openPlace">{{place.province ? place.province + ' · ' : ''}}{{place.name}}</text>
+          </view>
+        </view>
+        <view wx:if="{{unplaced.length}}" class="geo-group"><view class="geo-name">未定位地区</view><view class="places"><text wx:for="{{unplaced}}" wx:key="id" class="pill" data-id="{{item.id}}" bindtap="openPlace">{{item.name}}</text></view></view>
+      </view>
+    </view>
+
+    <view wx:if="{{leaf || mode === 'list'}}" class="feed">
+      <view class="feed-title"><view class="section-title">{{leaf ? leaf.name : '所有帖子'}}</view><view wx:if="{{leaf && mode === 'list'}}" class="pill" bindtap="clearPlace">返回所有帖子</view></view>
+      <view class="controls">
+        <input class="search" type="text" value="{{query}}" bindinput="queryInput" placeholder="搜索餐厅、地点或评价内容" />
+        <checkbox-group bindchange="changeFilter" class="leader-filter"><label><checkbox value="managed" checked="{{groupOnly}}" />仅推送群管理编写</label></checkbox-group>
+      </view>
+      <view wx:if="{{!leaf}}" class="controls">
+        <picker range="{{sortOptions}}" bindchange="sort" value="{{sortBy}}"><view class="pill">{{sortOptions[sortBy]}} ▾</view></picker>
+        <view class="pill" bindtap="direction">{{ascending ? '正序' : '倒序'}}</view>
+      </view>
+      <view wx:if="{{items.length}}" class="grid-feed"><block wx:for="{{items}}" wx:key="id"><template is="review-card" data="{{review: item, cover: true, showDate: true}}" /></block></view>
+      <view wx:else class="panel notice">{{query || groupOnly ? '未找到符合条件的帖子。' : '该地区暂未发布评价。'}}</view>
+    </view>
+  </view>
+  <view class="mode-over {{menu ? 'visible' : ''}}" bindtap="closeMenu" />
+  <view class="mode-dock {{menu ? 'expanded' : ''}}">
+    <view class="mode-ball" bindtap="toggleMenu" aria-label="打开浏览导航">☰</view>
+    <view class="mode-drawer">
+      <view class="feed-title"><text class="section-title">浏览方式</text><text class="pill" bindtap="closeMenu">收起</text></view>
+      <button class="quiet" data-mode="map" bindtap="changeMode">世界地图</button>
+      <button class="quiet" data-mode="list" bindtap="changeMode">列表</button>
+    </view>
+  </view>
+</view>

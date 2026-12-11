@@ -1,0 +1,32 @@
+<template name="site-header">
+  <view class="header">
+    <view class="head-row">
+      <view class="brand" bindtap="switchView" data-view="home">肥猪俱乐部</view>
+      <view class="head-actions">
+        <view class="pill theme-toggle" bindtap="toggleTheme" aria-label="切换日夜模式">{{dark ? '☀' : '☾'}}</view>
+        <view class="pill {{view === 'today' ? 'selected' : ''}}" bindtap="switchView" data-view="today">⚄ 今天吃什么</view>
+        <view class="pill {{view === 'submit' ? 'selected' : ''}}" bindtap="switchView" data-view="submit">在线投稿</view>
+      </view>
+    </view>
+    <view class="navigation">
+      <view wx:for="{{navigation}}" wx:key="id" class="nav-item {{view === item.id ? 'current' : ''}}" bindtap="switchView" data-view="{{item.id}}">{{item.name}}</view>
+    </view>
+  </view>
+</template>
+
+<template name="review-card">
+  <view class="review {{cover ? '' : 'text-card'}}" bindtap="viewReview" data-id="{{review.id}}">
+    <image wx:if="{{cover}}" class="cover" src="{{review.thumb}}" mode="aspectFill" lazy-load />
+    <view class="meta">
+      <text wx:if="{{review.groupManaged}}" class="author">群管理编写</text>
+      <text wx:if="{{review.serviceLabel}}" class="tag">{{review.serviceLabel}}</text>
+      <text>{{review.displayLocation}}</text>
+      <text wx:if="{{review.example}}" class="example">示例评价</text>
+      <text wx:if="{{showDate}}">{{review.date}}</text>
+    </view>
+    <view class="restaurant">{{review.restaurant}}</view>
+    <view class="rating"><text class="stars">★★★★★</text><text>{{review.score}} / 10</text></view>
+    <view class="review-copy"><text class="excerpt">{{review.body}}</text></view>
+    <text class="text-link">查看完整评价</text>
+  </view>
+</template>

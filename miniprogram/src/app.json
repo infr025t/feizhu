@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/site/index"],
+  "pages": ["pages/home/index"],
   "window": {
     "navigationBarTitleText": "肥猪俱乐部",
     "navigationBarBackgroundColor": "#faf7ef",

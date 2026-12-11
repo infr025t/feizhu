@@ -20,7 +20,7 @@ function normalize(input) {
   const dining = kind === 'dining' || kind === 'both';
   const validFields = [[restaurant, 100], [location, 80], [region, 45], [category, 100]]
     .every(([value, limit]) => value.length <= limit && !/[\r\n]/.test(value));
-  if (!Object.hasOwn(submissionKinds, kind) || !restaurant || !validFields || !body || body.length > 6000 ||
+  if (!Object.prototype.hasOwnProperty.call(submissionKinds, kind) || !restaurant || !validFields || !body || body.length > 6000 ||
       (dining && (!region || !location)) || (kind === 'packaged' && !category) ||
       !/^\d+(?:\.\d)?$/.test(ratingText) || rating < 0 || rating > 10) {
     throw new Error('请检查名称、地区或栏目、评分和评价正文。');
@@ -32,11 +32,9 @@ export function prepareSubmission(input) {
   const review = normalize(input);
   const lines = [marker, ...Object.entries(fields).map(([key, label]) => `${label}：${key === 'kind' ? submissionKinds[review.kind] : review[key]}`)];
   const body = `${lines.join('\n')}\n\n---\n\n${review.body}`;
-  const url = new URL(`${github}/new`);
-  url.searchParams.set('title', `${prefix} ${review.restaurant}`);
-  const blankUrl = url.href;
-  url.searchParams.set('body', body);
-  return { body, url: url.href.length <= 7500 ? url.href : null, blankUrl };
+  const blankUrl = `${github}/new?title=${encodeURIComponent(`${prefix} ${review.restaurant}`)}`;
+  const url = `${blankUrl}&body=${encodeURIComponent(body)}`;
+  return { body, url: url.length <= 7500 ? url : null, blankUrl };
 }
 
 export function parseSubmission(issue) {

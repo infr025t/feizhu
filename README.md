@@ -2,7 +2,7 @@
 
 静态网页位于 `docs/`。GitHub Pages 从 `main` 分支的 `/docs` 发布，无需安装依赖或构建。
 
-微信小程序工程位于 [`miniprogram/`](miniprogram/README.md)，通过网页组件使用同一个手机版发布源。
+微信小程序工程位于 [`miniprogram/`](miniprogram/README.md)。原生版在构建时从此仓库打包评价、地区、地图和图片。
 
 修改前端脚本或样式后，在 `docs/index.html` 中更新样式和入口脚本的 `v` 参数。地区浏览模块会使用同一个版本参数。
 
