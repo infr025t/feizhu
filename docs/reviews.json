@@ -338,5 +338,19 @@
     "groupManaged": true,
     "deliveryOnly": true,
     "image": "./assets/reviews/363b46bfe14dae75200129006a6b50df919d979dd6165c973a9090ca46038122.webp"
+  },
+  {
+    "id": "7c63b8cd-bfd6-42a5-a57a-572be46bb66a",
+    "createdAt": "2026-12-11T04:35:30.442Z",
+    "restaurant": "长沙小吃",
+    "location": "大墩村",
+    "body": "味道说得过去，胜在价格足够便宜，啥都是15块钱一份配米饭。不过外卖价格略贵，相比而言性价比不高。",
+    "rating": 7.6,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/035684e71c95220e08f26a869ae8db160e3cc059c02f893078259029fd341be7.webp"
   }
 ]
