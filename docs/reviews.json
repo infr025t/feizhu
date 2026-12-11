@@ -421,5 +421,19 @@
     "groupManaged": true,
     "category": "alcohol",
     "image": "./assets/reviews/cb81a62e8bbad98831d7032eeb67148dd7ed30e15a8388892122ee651defeea6.webp"
+  },
+  {
+    "id": "537b26ea-b79a-4634-9648-1c83480aaa22",
+    "createdAt": "2026-12-11T04:52:51.250Z",
+    "restaurant": "三得利沁番水",
+    "location": "京东自营",
+    "body": "说实话第一口下去很怪，就是番茄味薯片的蘸料泡水的味道加上甜味。但是喝多了之后渐渐生起了别样的情愫，有点好喝了。",
+    "rating": 7,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "soft-drinks",
+    "image": "./assets/reviews/7e55f49b48d8a3b2a217038ce1d536e51c10952be538d764e516f6641e7d11e4.webp"
   }
 ]
