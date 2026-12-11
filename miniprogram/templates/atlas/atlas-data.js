@@ -1,9 +1,13 @@
 import world from './world.js';
-import countries from './countries.js';
+import packedCountries from './countries.js';
 import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, placeKey, regionName } from '../shared/geography.js';
 import { dining, distinctStores, regions } from '../shared/model.js';
 
 export { world };
+const countries = Object.fromEntries(Object.entries(packedCountries).map(([code, { cities, divisions }]) => [code, {
+  cities: cities.map(([id, name, division, center]) => ({ id, name, division, center })),
+  divisions: divisions.map(([id, name, center, shape]) => ({ id, name, center, shape })),
+}]));
 const sorted = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
 const locations = regions.filter(({ place }) => place).map(({ name, place }) => ({ ...place, region: name }));
 const registered = new Map(locations.map((place) => [place.region, placeKey(place)]));

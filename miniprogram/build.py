@@ -24,7 +24,10 @@ def write(path, data):
 
 def module(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('export default ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
+    compact = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+    # Keep large datasets as strings so the developer tools do not expand each coordinate as JavaScript.
+    literal = json.dumps(compact, ensure_ascii=False).replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    path.write_text(f'export default JSON.parse({literal});\n', encoding='utf-8')
 
 
 def make_jpeg(source, output, size, crop=None):
@@ -104,12 +107,16 @@ def maps(stage):
     countries = {path.stem: read(path) for path in sorted((WEB / 'map').glob('*.json')) if path.stem != 'world'}
     for step in [1, 2, 3, 4, 6, 10, 16, 24]:
         compact = {
-            key: {**country, 'divisions': [{**division, 'shape': thin(division.get('shape') or [], step)} for division in country['divisions']]}
+            key: {
+                'cities': [[item['id'], item['name'], item['division'], item['center']] for item in country['cities']],
+                'divisions': [[item['id'], item['name'], item['center'], thin(item.get('shape') or [], step)]
+                              for item in country['divisions']],
+            }
             for key, country in countries.items()
         }
         module(target / 'world.js', [{**country, 'shape': thin(country['shape'], min(step, 3))} for country in world])
         module(target / 'countries.js', compact)
-        if sum(path.stat().st_size for path in target.rglob('*') if path.is_file()) <= 1_870_000:
+        if sum(path.stat().st_size for path in target.rglob('*') if path.is_file()) <= 1_700_000:
             return {'root': 'atlas', 'pages': ['index']}
     raise ValueError('地图分包超过微信容量。')
 

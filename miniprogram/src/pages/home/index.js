@@ -23,8 +23,13 @@ Page({
   onLoad(options = {}) {
     this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly: !!wx.getStorageSync(filterKey) });
     this.show(options.view === 'regions' ? 'home' : options.view, options.category);
-    if (options.review) openReview(options.review);
-    else if (options.view === 'regions') wx.navigateTo({ url: '/atlas/index' });
+    this.initialRoute = options;
+  },
+
+  onReady() {
+    const { review, view } = this.initialRoute;
+    if (review) openReview(review);
+    else if (view === 'regions') wx.navigateTo({ url: '/atlas/index' });
   },
 
   onShow() {

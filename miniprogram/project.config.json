@@ -6,6 +6,8 @@
   "miniprogramRoot": "dist/",
   "setting": {
     "urlCheck": true,
-    "es6": true
+    "es6": true,
+    "minified": true,
+    "uploadWithSourceMap": false
   }
 }

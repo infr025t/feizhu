@@ -17,7 +17,8 @@ Page({
   },
   switchView(event) {
     const view = event.currentTarget.dataset.view;
-    wx.reLaunch({ url: `/pages/home/index?view=${view}` });
+    if (view === 'regions') wx.redirectTo({ url: '/atlas/index' });
+    else wx.reLaunch({ url: `/pages/home/index?view=${view}` });
   },
   preview(event) { wx.previewImage({ current: event.currentTarget.dataset.url, urls: this.data.photos }); },
   onShareAppMessage() {
