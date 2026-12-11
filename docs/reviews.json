@@ -491,5 +491,19 @@
     "groupManaged": true,
     "category": "alcohol",
     "image": "./assets/reviews/aae5092a95b741e10a527f494f7b453a844624a9a2239bc932e13692d4803818.webp"
+  },
+  {
+    "id": "b8d56c99-5c86-4902-b88f-f5d6bd0533e8",
+    "createdAt": "2026-12-11T05:20:33.184Z",
+    "restaurant": "8号食堂麦当劳",
+    "location": "8号食堂",
+    "body": "这家品控不得行，我买两次薯条都有点夹生。而且服务员态度很差，出餐慢就算了催下来还得返来屌你。\n\n不得不说大学生的钱就是好赚啊\n\n另外的话其实我推荐点他们家外卖，价格反而比堂食便宜一点，很多店都有这种小窍门。",
+    "rating": 6.5,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/81e663a65c0e8745f0dfa1a0f58796a94dce72999266826097d40c6ad82951ea.webp"
   }
 ]
