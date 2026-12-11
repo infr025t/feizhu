@@ -505,5 +505,19 @@
     "groupManaged": true,
     "campusDelivery": true,
     "image": "./assets/reviews/81e663a65c0e8745f0dfa1a0f58796a94dce72999266826097d40c6ad82951ea.webp"
+  },
+  {
+    "id": "7c78d922-fbde-405a-8a81-4f08d5190e44",
+    "createdAt": "2026-12-11T05:22:58.953Z",
+    "restaurant": "生活一区肯德基",
+    "location": "生活一区",
+    "body": "中规中矩无功无过，很普通的肯德基，有时候疯四爆单还会没掉很多单品。不过自从我发现老香港炸鸡很好吃外卖也不贵之后我就很少吃m记和k记了。",
+    "rating": 7,
+    "ratingScale": 10,
+    "region": "大学城",
+    "example": false,
+    "groupManaged": true,
+    "campusDelivery": true,
+    "image": "./assets/reviews/ac079072f75e5bf439b65eab246b0b078cf39be915c9b035cc3481e9df5c77e0.webp"
   }
 ]
