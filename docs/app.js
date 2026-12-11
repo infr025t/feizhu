@@ -10,6 +10,11 @@ const main = document.querySelector('main');
 const params = new URLSearchParams(window.location.search);
 const view = params.get('view');
 const reviewId = params.get('review');
+let embeddedInWeChat = params.get('client') === 'wechat-mini';
+try {
+  if (embeddedInWeChat) sessionStorage.setItem('feizhu-wechat-mini', '1');
+  embeddedInWeChat ||= sessionStorage.getItem('feizhu-wechat-mini') === '1';
+} catch {}
 const manageFilterKey = 'feizhu-group-managed-only';
 let groupManagedOnly = false;
 try { groupManagedOnly = localStorage.getItem(manageFilterKey) === 'yes'; } catch {}
@@ -473,9 +478,15 @@ async function submissionPage() {
       <div class="wide"><button class="primary-button" type="submit" disabled>前往 GitHub 提交</button></div>
     </form>
     <div class="submission-copy" hidden>
-      <p>稿件较长。请先复制原稿，再到 GitHub 粘贴到正文并提交。</p>
-      <label>投稿原稿<textarea rows="6" readonly></textarea></label>
-      <button type="button" class="primary-button">复制原稿</button>
+      <p class="submission-handoff"></p>
+      <div class="submission-copy-fields" id="submission-link" hidden>
+        <label>GitHub 投稿链接<input type="url" readonly></label>
+        <button type="button" class="primary-button" data-copy="link">复制投稿链接</button>
+      </div>
+      <div class="submission-copy-fields" id="submission-draft" hidden>
+        <label>投稿原稿<textarea rows="6" readonly></textarea></label>
+        <button type="button" class="primary-button" data-copy="draft">复制原稿</button>
+      </div>
       <a class="text-link" target="_blank" rel="noopener noreferrer">打开 GitHub 投稿页</a>
     </div>`;
   section.append(panel);
@@ -484,6 +495,11 @@ async function submissionPage() {
   const send = form.querySelector('[type="submit"]');
   const status = panel.querySelector('#submission-status');
   const copy = panel.querySelector('.submission-copy');
+  const linkCopy = copy.querySelector('#submission-link');
+  const draftCopy = copy.querySelector('#submission-draft');
+  const githubLink = copy.querySelector('a');
+  const inMiniProgram = () => embeddedInWeChat || window.__wxjs_environment === 'miniprogram' || /\bminiProgram\b/i.test(navigator.userAgent);
+  if (inMiniProgram()) send.textContent = '生成投稿链接';
   inputs.kind.replaceChildren(...Object.entries(submissionKinds).map(([id, name]) => new Option(name, id)));
 
   function selectKind() {
@@ -503,27 +519,40 @@ async function submissionPage() {
     event.preventDefault();
     try {
       const prepared = prepareSubmission(Object.fromEntries(new FormData(form)));
-      if (prepared.url) {
+      const handoff = inMiniProgram();
+      if (prepared.url && !handoff) {
         location.assign(prepared.url);
       } else {
-        copy.querySelector('textarea').value = prepared.body;
-        copy.querySelector('a').href = prepared.blankUrl;
+        const link = prepared.url ?? prepared.blankUrl;
+        linkCopy.hidden = !handoff;
+        linkCopy.querySelector('input').value = link;
+        draftCopy.hidden = !!prepared.url;
+        draftCopy.querySelector('textarea').value = prepared.body;
+        githubLink.hidden = handoff;
+        githubLink.href = link;
+        copy.querySelector('.submission-handoff').textContent = handoff
+          ? `请复制链接，在浏览器中打开并登录 GitHub。${prepared.url ? '核对稿件后即可提交。' : '再复制原稿，粘贴到 GitHub 的正文框后提交。'}`
+          : '稿件较长。请先复制原稿，再到 GitHub 粘贴到正文并提交。';
         copy.hidden = false;
-        copy.querySelector('button').focus();
+        (handoff ? linkCopy : draftCopy).querySelector('button').focus();
       }
     } catch (error) { status.textContent = error.message; }
   });
-  copy.querySelector('button').addEventListener('click', async () => {
-    const text = copy.querySelector('textarea');
-    try {
-      await navigator.clipboard.writeText(text.value);
-      status.textContent = '原稿已复制。';
-    } catch {
-      text.focus();
-      text.select();
-      status.textContent = '请复制选中的原稿。';
-    }
-  });
+  for (const [button, text, label] of [
+    [linkCopy.querySelector('button'), linkCopy.querySelector('input'), '投稿链接'],
+    [draftCopy.querySelector('button'), draftCopy.querySelector('textarea'), '原稿'],
+  ]) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text.value);
+        status.textContent = `${label}已复制。`;
+      } catch {
+        text.focus();
+        text.select();
+        status.textContent = `请复制选中的${label}。`;
+      }
+    });
+  }
   try {
     const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson('./packaged.json')]);
     inputs.region.replaceChildren(new Option('请选择地区', ''), ...[UNIVERSITY, ...regions].map((name) => new Option(name, name)));

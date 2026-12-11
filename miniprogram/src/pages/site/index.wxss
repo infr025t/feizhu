@@ -1,0 +1,4 @@
+page { background: #faf7ef; color: #332b24; }
+.status { display: flex; flex-direction: column; align-items: center; gap: 24rpx; margin: 18vh 40rpx 0; }
+.title { font-size: 34rpx; font-weight: 700; }
+button { width: 100%; max-width: 520rpx; }

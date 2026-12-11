@@ -156,6 +156,7 @@ p, h1, h2 { margin: 0; }
 .submission-message { color: var(--accent-deep); }
 .submission-message:empty { display: none; }
 .submission-copy { display: grid; gap: .65rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); }
+.submission-copy-fields { display: grid; gap: .5rem; }
 .submission-copy .primary-button { justify-self: start; }
 
 .subpage { padding-block: clamp(3rem, 7vw, 5.5rem); width: min(var(--page-width), 60rem); }

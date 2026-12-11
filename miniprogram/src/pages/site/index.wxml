@@ -1,0 +1,6 @@
+<web-view wx:if="{{pageUrl}}" src="{{pageUrl}}" binderror="onWebError" />
+<view wx:elif="{{failed}}" class="status">
+  <text class="title">暂时无法打开网页</text>
+  <button bindtap="retry">重试</button>
+  <button bindtap="copyWebsite">复制网站地址</button>
+</view>
