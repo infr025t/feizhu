@@ -324,5 +324,19 @@
     "createdAt": "2026-11-20T13:00:00.000Z",
     "example": true,
     "deliveryOnly": true
+  },
+  {
+    "id": "96e8e282-63db-44ff-b031-338ddc952496",
+    "createdAt": "2026-12-11T04:29:37.257Z",
+    "restaurant": "长沙烧烤",
+    "location": "社群下单",
+    "body": "价格和味道都还行，比烤骨头价格略高。没啥缺点也没啥特点，很普通很平价的烧烤。目前没找到他们家堂食店",
+    "rating": 7.5,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "deliveryOnly": true,
+    "image": "./assets/reviews/363b46bfe14dae75200129006a6b50df919d979dd6165c973a9090ca46038122.webp"
   }
 ]
