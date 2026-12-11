@@ -407,5 +407,19 @@
     "groupManaged": true,
     "category": "alcohol",
     "image": "./assets/reviews/e75b59041214270a33cf9b50b04a67b09874a67eec5ee2876f089c33e07566b0.webp"
+  },
+  {
+    "id": "a8920e43-216f-4792-aabc-cc3077ddbb72",
+    "createdAt": "2026-12-11T04:49:46.683Z",
+    "restaurant": "漓泉1998",
+    "location": "大墩村村口好想来",
+    "body": "这个不太得行我说实话，没有鲜啤好喝。我第一口喝下去和三得利那个沁番水一个味，第二口喝又感觉像老雪花，莫名有点苦很厚重。总而言之不是很推荐。",
+    "rating": 6,
+    "ratingScale": 10,
+    "region": "",
+    "example": false,
+    "groupManaged": true,
+    "category": "alcohol",
+    "image": "./assets/reviews/cb81a62e8bbad98831d7032eeb67148dd7ed30e15a8388892122ee651defeea6.webp"
   }
 ]
