@@ -143,7 +143,9 @@ p, h1, h2 { margin: 0; }
 .campus-card:hover img { transform: scale(1.045); }
 .campus-card:hover .campus-action { background: white; }
 .site-footer { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--line); padding-block: 1.15rem; color: var(--muted); font-size: .88rem; }
-.submission-panel { max-width: 42rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.submission-page { max-width: 42rem; }
+.submission-page .page-heading { text-align: center; }
+.submission-panel { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .submission-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; }
 .submission-panel [hidden] { display: none; }
 .submission-form .wide { grid-column: 1 / -1; }

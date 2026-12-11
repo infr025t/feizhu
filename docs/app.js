@@ -458,6 +458,7 @@ async function packagedPage() {
 
 async function submissionPage() {
   const section = subpage(titles.submit, '填写评价后，用 GitHub 账号确认提交。原稿在 GitHub 公开，审核通过后才会展示在肥猪俱乐部。');
+  section.classList.add('submission-page');
   const panel = element('div', 'submission-panel');
   panel.innerHTML = `
     <form class="submission-form">
