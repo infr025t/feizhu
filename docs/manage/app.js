@@ -1,9 +1,10 @@
-import { categoriesPath, decisionsPath, githubSession } from './github.js?v=4';
-import { compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=6';
+import { githubSession } from './github.js?v=5';
+import { compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=7';
+import { categoriesPath, decisionsPath, reviewRepository, reviewStoreURL } from '../review-store.js?v=1';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
-import { listSubmissions, submissionKinds } from '../submissions.js?v=20261211-3';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261211-5';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -153,7 +154,7 @@ function renderPhotoPreviews() {
   list.replaceChildren(...draftPhotos.map((photo, index) => {
     const item = node('li', '');
     const image = node('img', '');
-    image.src = photo.url ?? `../${photo.path.slice(2)}`;
+    image.src = photo.url ?? reviewStoreURL(photo.path);
     image.alt = `配图 ${index + 1}`;
     const remove = node('button', `移除第 ${index + 1} 张`, 'flat');
     remove.type = 'button';
@@ -208,9 +209,10 @@ function openReview(review, submission) {
 $('new-review').addEventListener('click', () => openReview());
 
 function renderInbox(message) {
-  const pending = submissions.filter(({ number }) => !state.decisions[number]);
+  const pending = submissions.filter(({ key }) => !state.decisions[key]);
   $('inbox-status').textContent = message ?? (pending.length ? `${pending.length} 篇待审核` : '暂无待审核投稿。');
-  $('inbox-list').replaceChildren(...pending.map(({ number, url, author, title, review }) => {
+  $('inbox-list').replaceChildren(...pending.map((submission) => {
+    const { number, url, author, title, review } = submission;
     const item = node('li', '', 'record');
     const source = node('a', '查看原稿与附件');
     source.href = url;
@@ -228,10 +230,10 @@ function renderInbox(message) {
     const reject = node('button', '不采用', 'quiet-danger');
     const edit = node('button', review ? '编辑并审核' : '手动录入', 'primary');
     reject.type = edit.type = 'button';
-    reject.addEventListener('click', () => rejectSubmission(number));
+    reject.addEventListener('click', () => rejectSubmission(submission));
     edit.addEventListener('click', () => {
       inbox.close();
-      openReview(review ? { ...review, ratingScale: 10 } : undefined, number);
+      openReview(review ? { ...review, ratingScale: 10 } : undefined, submission);
     });
     actions.append(reject, edit);
     item.append(actions);
@@ -261,16 +263,16 @@ async function loadInbox() {
   } finally { lockInbox(false); }
 }
 
-async function rejectSubmission(number) {
+async function rejectSubmission(submission) {
   lockInbox(true);
   $('inbox-status').textContent = '正在保存审核结果…';
   stateVersion += 1;
   try {
     state = await session.publish('Decline review submission', (current) => ({
       path: decisionsPath,
-      data: decideSubmission(current, number, 'declined'),
+      data: decideSubmission(current, submission, 'declined'),
     }));
-    renderInbox(`投稿 #${number} 已标为不采用。`);
+    renderInbox(`投稿 #${submission.number} 已标为不采用。`);
   } catch (error) {
     $('inbox-status').textContent = error.message;
   } finally { lockInbox(false); }
@@ -393,7 +395,7 @@ async function submit(event, errorMessage, successMessage, operation) {
     state = await operation();
     const commit = $('commit-link');
     commit.hidden = !state.published;
-    if (state.published) commit.href = `https://github.com/infr025t/feizhu/commit/${state.published}`;
+    if (state.published) commit.href = `https://github.com/${reviewRepository}/commit/${state.published}`;
     form.closest('dialog').close();
     render(state.published ? successMessage : '仓库已是最新内容，无需重复提交。');
     $('reload').focus();
@@ -414,13 +416,13 @@ reviewForm.addEventListener('submit', (event) => submit(event, $('review-error')
     if (photo.file) {
       const upload = await compressPicture(photo.file);
       selected.set(upload.path, upload);
-      paths.push(`./${upload.path.slice('docs/'.length)}`);
+      paths.push(`./${upload.path}`);
     } else {
       paths.push(photo.path);
     }
   }
   const review = reviewFields(reviewForm, paths, draft);
-  const message = draft.submission ? `Publish review submission #${draft.submission}` : draft.previous ? 'Update restaurant review' : 'Add restaurant review';
+  const message = draft.submission ? `Publish review submission ${draft.submission.repository}#${draft.submission.number}` : draft.previous ? 'Update restaurant review' : 'Add restaurant review';
   return session.publish(message, (current) => {
     const update = updateReview(current, review, draft.previous, [...selected.values()]);
     return draft.submission ? { ...update, decisions: decideSubmission(current, draft.submission, 'approved') } : update;

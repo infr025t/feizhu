@@ -1,4 +1,4 @@
-import { regionsPath, reviewsPath } from './github.js?v=4';
+import { regionsPath, reviewsPath } from '../review-store.js?v=1';
 import { isRegionalReview } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
 
@@ -39,7 +39,10 @@ export function reviewFields(form, photoPaths, { id, createdAt, previous, submis
   }
   const groupManaged = values.has('groupManaged');
   const review = { ...previous, id, createdAt, restaurant, location, body, rating, ratingScale: 10, region, example, groupManaged };
-  if (submission) review.submissionIssue = submission;
+  if (submission) {
+    review.submissionIssue = submission.number;
+    review.submissionRepository = submission.repository;
+  }
   if (category) review.category = category;
   else delete review.category;
   if (deliveryOnly) review.deliveryOnly = true;
@@ -55,9 +58,9 @@ export function reviewFields(form, photoPaths, { id, createdAt, previous, submis
   return review;
 }
 
-export function decideSubmission(state, number, outcome) {
-  if (state.decisions[number]) throw new Error('这篇投稿已处理，请刷新审核列表。');
-  return { ...state.decisions, [number]: outcome };
+export function decideSubmission(state, submission, outcome) {
+  if (state.decisions[submission.key]) throw new Error('这篇投稿已处理，请刷新审核列表。');
+  return { ...state.decisions, [submission.key]: outcome };
 }
 
 function sameRecord(a, b) {
@@ -166,5 +169,5 @@ export async function compressPicture(file) {
     reader.readAsDataURL(blob);
   });
   const extension = type === 'image/webp' ? 'webp' : 'jpg';
-  return { path: `docs/assets/reviews/${hash}.${extension}`, base64 };
+  return { path: `assets/reviews/${hash}.${extension}`, base64 };
 }

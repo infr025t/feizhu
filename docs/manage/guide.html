@@ -17,7 +17,7 @@
   </header>
   <main class="frame instructions">
     <h1>管理端操作指南</h1>
-    <p>电脑和手机在浏览器中打开同一个<a href="./">管理端</a>。验证后可以搜索、新增、编辑和删除餐厅及食品评价，也可以新增地区和食品栏目。提交后，系统会将改动写入网页仓库。</p>
+    <p>电脑和手机在浏览器中打开同一个<a href="./">管理端</a>。验证后可以搜索、新增、编辑和删除餐厅及食品评价，也可以新增地区和食品栏目。提交后，改动会写入<a href="https://github.com/infr025t/feizhu_reviews">评价仓库</a>。</p>
 
     <h2 id="install">在手机上安装到主屏幕</h2>
     <ol>
@@ -27,8 +27,8 @@
 
     <h2 id="token">创建访问令牌</h2>
     <ol>
-      <li>先登录有权编辑 <code>infr025t/feizhu</code> 的 GitHub 账号。仓库所有者可以<a href="https://github.com/settings/personal-access-tokens/new?name=Feizhu%20Mobile&amp;target_name=infr025t&amp;expires_in=30&amp;contents=write">创建细粒度令牌</a>。</li>
-      <li>在「Resource owner」选择 <code>infr025t</code>，在「Repository access」选择「Only select repositories」，只勾选 <code>feizhu</code>。将「Contents」设为「Read and write」，设置有效期，然后生成令牌。</li>
+      <li>先登录有权编辑 <code>infr025t/feizhu_reviews</code> 的 GitHub 账号。仓库所有者可以<a href="https://github.com/settings/personal-access-tokens/new?name=Feizhu%20Reviews&amp;target_name=infr025t&amp;expires_in=30&amp;contents=write">创建细粒度令牌</a>。</li>
+      <li>在「Resource owner」选择 <code>infr025t</code>，在「Repository access」选择「Only select repositories」，只勾选 <code>feizhu_reviews</code>。将「Contents」设为「Read and write」，设置有效期，然后生成令牌。之前仅授权 <code>feizhu</code> 的令牌需要改用评价仓库的权限。</li>
       <li>仓库协作者如果无法用细粒度令牌选择该仓库，可<a href="https://github.com/settings/tokens/new?description=Feizhu%20Mobile&amp;scopes=public_repo">创建经典令牌</a>，只勾选 <code>public_repo</code> 并设置有效期。此范围也适用于该账号可写的其他公开仓库。<a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">GitHub 令牌说明</a></li>
       <li>把令牌复制到管理端，点「验证并进入」。像保管密码一样保管令牌。应用只在页面运行期间使用令牌，手动退出或重新加载页面后需要重新输入。</li>
     </ol>
@@ -44,7 +44,7 @@
     </ul>
 
     <h2>审核在线投稿</h2>
-    <p>读者从网页的「在线投稿」填写评价，再用 GitHub 账号确认提交。稿件存放在公开的 GitHub Issues。进入管理端点「审核投稿」，可以阅读正文或打开原稿查看附件。选择「编辑并审核」后，可以修改内容、添加配图，再点「通过审核并发布」。选择「不采用」会从待审核列表移除该稿。原有令牌的仓库 Contents 写入权限即可完成审核。</p>
+    <p>读者从网页的「在线投稿」填写评价，再用 GitHub 账号确认提交。新稿件存放在评价仓库的公开 GitHub Issues，旧稿仍可在管理端审核。进入管理端点「审核投稿」，可以阅读正文或打开原稿查看附件。选择「编辑并审核」后，可以修改内容、添加配图，再点「通过审核并发布」。选择「不采用」会从待审核列表移除该稿。审核只需要评价仓库的 Contents 写入权限。</p>
 
     <h2>管理食品栏目</h2>
     <p>点「新增食品栏目」，输入名称并选择上级栏目，也可以保留「作为一级栏目」。发布食品评价时，将「评价类型」改为「预包装食品」，选择相应栏目。购买地点或渠道可以留空。</p>

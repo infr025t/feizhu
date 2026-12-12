@@ -1,8 +1,11 @@
+import argparse
 import json
 import re
 import shutil
+import tarfile
 import tempfile
 from pathlib import Path
+from urllib.request import urlopen
 
 from PIL import Image, ImageOps
 
@@ -10,11 +13,25 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT.parent / 'docs'
 DIST = ROOT / 'dist'
 PHOTO = re.compile(r'\./assets/reviews/([a-f0-9]{64}\.(?:webp|jpg))\Z')
+DATA_FILES = {'reviews.json', 'regions.json', 'packaged.json'}
+DATA_ARCHIVE = 'https://codeload.github.com/infr025t/feizhu_reviews/tar.gz/refs/heads/main'
 PACKAGE_LIMIT = 2_000_000
 
 
 def read(path):
     return json.loads(path.read_text(encoding='utf-8'))
+
+
+def download_content(directory):
+    with urlopen(DATA_ARCHIVE, timeout=45) as response, tarfile.open(fileobj=response, mode='r|gz') as archive:
+        for member in archive:
+            _, _, relative = member.name.partition('/')
+            if not member.isfile() or (relative not in DATA_FILES and not PHOTO.fullmatch('./' + relative)):
+                continue
+            path = directory / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as source, path.open('wb') as target:
+                shutil.copyfileobj(source, target)
 
 
 def write(path, data):
@@ -46,12 +63,12 @@ def review_paths(review):
     paths = []
     for value in values:
         match = PHOTO.fullmatch(value) if isinstance(value, str) else None
-        if match and match.group(1) not in paths and (WEB / 'assets/reviews' / match.group(1)).is_file():
+        if match and match.group(1) not in paths:
             paths.append(match.group(1))
     return paths
 
 
-def photos_and_details(stage, reviews):
+def photos_and_details(stage, reviews, photos):
     names = {review['id']: review_paths(review) for review in reviews}
     package_assets, package_posts, size = set(), [], 0
     packages = []
@@ -63,7 +80,7 @@ def photos_and_details(stage, reviews):
         shutil.copytree(ROOT / 'templates/detail', target)
         for name in sorted(package_assets):
             (target / 'assets').mkdir(exist_ok=True)
-            shutil.copyfile(WEB / 'assets/reviews' / name, target / 'assets' / name)
+            shutil.copyfile(photos / name, target / 'assets' / name)
         for review in package_posts:
             review['detailRoute'] = route
             review['photos'] = [f'/{package}/assets/{name}' for name in names[review['id']]]
@@ -71,11 +88,11 @@ def photos_and_details(stage, reviews):
 
     for review in reviews:
         attachments = names[review['id']]
-        added = sum((WEB / 'assets/reviews' / name).stat().st_size for name in attachments if name not in package_assets)
+        added = sum((photos / name).stat().st_size for name in attachments if name not in package_assets)
         if package_posts and size + added > 1_760_000:
             flush()
             package_assets, package_posts, size = set(), [], 0
-            added = sum((WEB / 'assets/reviews' / name).stat().st_size for name in attachments)
+            added = sum((photos / name).stat().st_size for name in attachments)
         if added > 1_760_000:
             raise ValueError(f"{review['id']} 的原图超过微信单个分包容量，请压缩该帖配图后重新构建。")
         package_assets.update(attachments)
@@ -87,7 +104,7 @@ def photos_and_details(stage, reviews):
             thumb = f'{source.rsplit(".", 1)[0]}.jpg'
             path = stage / 'assets/thumbs' / thumb
             if not path.exists():
-                make_jpeg(WEB / 'assets/reviews' / source, path, (360, 260))
+                make_jpeg(photos / source, path, (360, 260))
             review['thumb'] = f'/assets/thumbs/{thumb}'
     if package_posts:
         flush()
@@ -121,7 +138,7 @@ def maps(stage):
     raise ValueError('地图分包超过微信容量。')
 
 
-def build(stage):
+def build(stage, data):
     shutil.copytree(ROOT / 'src', stage, dirs_exist_ok=True)
     assets = stage / 'assets'
     make_jpeg(WEB / 'assets/hainan-chicken.png', assets / 'hero.jpg', (1000, 730))
@@ -132,12 +149,12 @@ def build(stage):
     bounds = (crop['left'], crop['top'], crop['left'] + crop['size'], crop['top'] + crop['size']) if crop else None
     shutil.copyfile(qr, assets / 'group-full.jpg')
     make_jpeg(qr, assets / 'group-qr.jpg', (890, 890), bounds)
-    reviews = read(WEB / 'reviews.json')
-    packages = photos_and_details(stage, reviews)
+    reviews = read(data / 'reviews.json')
+    packages = photos_and_details(stage, reviews, data / 'assets/reviews')
     packages.append(maps(stage))
-    module(stage / 'shared/data.js', {'reviews': reviews, 'regions': read(WEB / 'regions.json'),
-                                     'categories': read(WEB / 'packaged.json'), 'group': group})
-    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'submissions']:
+    module(stage / 'shared/data.js', {'reviews': reviews, 'regions': read(data / 'regions.json'),
+                                     'categories': read(data / 'packaged.json'), 'group': group})
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'submissions']:
         content = (WEB / f'{name}.js').read_text(encoding='utf-8')
         content = re.sub(r"(from ['\"]\./[^?'\"]+)\?v=[^'\"]+", r'\1', content)
         (stage / 'shared' / f'{name}.js').write_text(content, encoding='utf-8')
@@ -155,9 +172,15 @@ def build(stage):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='构建肥猪俱乐部微信小程序。')
+    parser.add_argument('--content-dir', type=Path, help='使用已检出的评价仓库目录，省略时下载 main 分支快照。')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='feizhu-build-', dir=ROOT) as temporary:
-        staged = Path(temporary)
-        build(staged)
+        staged = Path(temporary) / 'mini'
+        data = args.content_dir if args.content_dir is not None else Path(temporary) / 'content'
+        if args.content_dir is None:
+            download_content(data)
+        build(staged, data)
         (staged / '.feizhu-build').touch()
         if DIST.exists():
             if DIST.resolve() != ROOT / 'dist' or not (DIST / '.feizhu-build').is_file():

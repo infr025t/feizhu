@@ -2,7 +2,8 @@ import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } 
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-4';
+import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-5';
+import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
 const MAX_RATING = 10;
@@ -98,7 +99,7 @@ async function getJson(url) {
 }
 
 async function getReviews() {
-  const reviews = await getJson('./reviews.json');
+  const reviews = await getJson(reviewStoreURL(reviewsPath));
   return reviews
     .map((review) => review.ratingScale === MAX_RATING ? review : { ...review, rating: review.rating * 2, ratingScale: MAX_RATING })
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
@@ -114,7 +115,7 @@ function isDeliveryReview(review) {
 }
 
 async function getRegionCatalog() {
-  const [reviews, saved] = await Promise.all([getDiningReviews(), getJson('./regions.json').catch(() => [])]);
+  const [reviews, saved] = await Promise.all([getDiningReviews(), getJson(reviewStoreURL(regionsPath)).catch(() => [])]);
   const regions = new Set([...saved.map(regionName), ...reviews.map((review) => review.region)]);
   regions.delete(UNIVERSITY);
   return { reviews, regions: [...regions].sort((a, b) => a.localeCompare(b, 'zh-CN')) };
@@ -152,7 +153,7 @@ function reviewPhoto(path, description, detail = false) {
     image.height = 640;
   }
   if (path) image.addEventListener('error', () => { image.src = reviewPlaceholder; image.alt = ''; }, { once: true });
-  image.src = path ?? reviewPlaceholder;
+  image.src = path ? reviewStoreURL(path) : reviewPlaceholder;
   return image;
 }
 
@@ -411,7 +412,7 @@ async function regionsPage() {
   section.append(loading);
   try {
     const [{ mountRegionBrowser }, reviews, registered] = await Promise.all([
-      import(versionedAsset('./region-browser.js')), getDiningReviews(), getJson('./regions.json').catch(() => []),
+      import(versionedAsset('./region-browser.js')), getDiningReviews(), getJson(reviewStoreURL(regionsPath)).catch(() => []),
     ]);
     loading.remove();
     await mountRegionBrowser(section, { reviews, registered, renderPosts: renderPostFeed });
@@ -431,7 +432,7 @@ async function packagedPage() {
   section.append(content);
   notice(content, '正在读取食品栏目…');
   try {
-    const [categories, reviews] = await Promise.all([getJson(versionedAsset('./packaged.json')), getReviews()]);
+    const [categories, reviews] = await Promise.all([getJson(reviewStoreURL(categoriesPath)), getReviews()]);
     const roots = categories.filter((category) => !category.parent);
     if (!roots.length) return notice(content, '暂未添加食品栏目。');
     const current = categories.find(({ id }) => id === params.get('category')) ?? roots[0];
@@ -554,7 +555,7 @@ async function submissionPage() {
     });
   }
   try {
-    const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson('./packaged.json')]);
+    const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson(reviewStoreURL(categoriesPath))]);
     inputs.region.replaceChildren(new Option('请选择地区', ''), ...[UNIVERSITY, ...regions].map((name) => new Option(name, name)));
     inputs.category.replaceChildren(new Option('请选择食品栏目', ''), ...categoryOptions(categories).map(({ id, name }) => new Option(name, id)));
     send.disabled = false;

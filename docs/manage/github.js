@@ -1,12 +1,9 @@
+import { categoriesPath, decisionsPath, regionsPath, reviewRepository, reviewsPath } from '../review-store.js?v=1';
+
 const origin = 'https://api.github.com';
-const repository = 'infr025t/feizhu';
-const project = `/repos/${repository}`;
+const project = `/repos/${reviewRepository}`;
 const branch = 'heads/main';
 const emptyBlob = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
-export const reviewsPath = 'docs/reviews.json';
-export const regionsPath = 'docs/regions.json';
-export const categoriesPath = 'docs/packaged.json';
-export const decisionsPath = 'docs/submission-decisions.json';
 const paths = { [reviewsPath]: 'reviews', [regionsPath]: 'regions', [categoriesPath]: 'categories', [decisionsPath]: 'decisions' };
 
 class GitHubError extends Error {
@@ -43,15 +40,15 @@ export function githubSession(token) {
       throw new GitHubError(status, 'GitHub 请求过于频繁，请稍后再试。');
     }
     if (status === 403 || status === 404) {
-      throw new GitHubError(status, 'GitHub 拒绝访问。请检查令牌权限和 feizhu 仓库的写入权限。');
+      throw new GitHubError(status, 'GitHub 拒绝访问。请检查令牌是否拥有 feizhu_reviews 仓库的 Contents 写入权限。');
     }
     throw new GitHubError(status, `GitHub 暂时未能完成操作（${status}），请稍后重试。`);
   }
 
   async function checkPermission() {
     const repo = await request(project);
-    if (repo.full_name?.toLowerCase() !== repository || repo.permissions?.push !== true) {
-      throw new GitHubError(403, '这个 GitHub 账号没有 infr025t/feizhu 的写入权限。');
+    if (repo.full_name?.toLowerCase() !== reviewRepository || repo.permissions?.push !== true) {
+      throw new GitHubError(403, '这个 GitHub 账号没有 infr025t/feizhu_reviews 的写入权限。');
     }
   }
 
@@ -59,7 +56,7 @@ export function githubSession(token) {
     const user = await request('/user');
     if (!user.login) throw new Error('GitHub 未能确认账号身份。');
     await checkPermission();
-    // GitHub already stores this exact blob for docs/.nojekyll. The request checks Contents write without changing a branch.
+    // Reuse the empty .nojekyll blob to check Contents write without changing a branch.
     const probe = await request(`${project}/git/blobs`, 'POST', { content: '', encoding: 'utf-8' });
     if (probe.sha !== emptyBlob) throw new Error('未能确认令牌的内容写入权限。');
     login = user.login;

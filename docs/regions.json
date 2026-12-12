@@ -1,6 +1,0 @@
-[
-  { "name": "大学城", "place": { "country": "CHN", "division": "CHN-1775", "city": "lingshui", "zone": "campus" } },
-  { "name": "陵水（大学城外）", "place": { "country": "CHN", "division": "CHN-1775", "city": "lingshui", "zone": "outside" } },
-  { "name": "海口", "place": { "country": "CHN", "division": "CHN-1775", "city": "haikou" } },
-  { "name": "三亚", "place": { "country": "CHN", "division": "CHN-1775", "city": "sanya" } }
-]

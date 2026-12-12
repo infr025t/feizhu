@@ -1,7 +1,8 @@
 import { diningServiceLabels } from './dining-service.js?v=20261211-1';
+import { reviewRepository } from './review-store.js?v=1';
 
-const github = 'https://github.com/infr025t/feizhu/issues';
-const api = 'https://api.github.com/repos/infr025t/feizhu/issues';
+const legacyRepository = 'infr025t/feizhu';
+const issuePage = (repository) => `https://github.com/${repository}/issues`;
 const prefix = '[食评投稿]';
 const marker = '<!-- feizhu-review:v1 -->';
 export const submissionKinds = { ...diningServiceLabels, packaged: '预包装食品' };
@@ -32,12 +33,12 @@ export function prepareSubmission(input) {
   const review = normalize(input);
   const lines = [marker, ...Object.entries(fields).map(([key, label]) => `${label}：${key === 'kind' ? submissionKinds[review.kind] : review[key]}`)];
   const body = `${lines.join('\n')}\n\n---\n\n${review.body}`;
-  const blankUrl = `${github}/new?title=${encodeURIComponent(`${prefix} ${review.restaurant}`)}`;
+  const blankUrl = `${issuePage(reviewRepository)}/new?title=${encodeURIComponent(`${prefix} ${review.restaurant}`)}`;
   const url = `${blankUrl}&body=${encodeURIComponent(body)}`;
   return { body, url: url.length <= 7500 ? url : null, blankUrl };
 }
 
-export function parseSubmission(issue) {
+export function parseSubmission(issue, repository = reviewRepository) {
   if (issue.pull_request || !Number.isSafeInteger(issue.number) || issue.number <= 0 || !issue.title?.startsWith(prefix)) return null;
   let review = null;
   const body = issue.body?.replace(/\r\n/g, '\n') ?? '';
@@ -49,18 +50,24 @@ export function parseSubmission(issue) {
     input.body = body.slice(split + '\n\n---\n\n'.length);
     try { review = normalize(input); } catch { /* The reviewer can read and enter the original manually. */ }
   }
-  return { number: issue.number, url: `${github}/${issue.number}`, author: issue.user?.login ?? '', title: issue.title, review };
+  const key = repository === legacyRepository ? String(issue.number) : `reviews:${issue.number}`;
+  return { key, repository, number: issue.number, url: `${issuePage(repository)}/${issue.number}`, author: issue.user?.login ?? '', title: issue.title, review };
 }
 
-export async function listSubmissions() {
+async function openSubmissions(repository) {
   const submissions = [];
   for (let page = 1; ; page += 1) {
-    const url = new URL(api);
+    const url = new URL(`https://api.github.com/repos/${repository}/issues`);
     url.search = new URLSearchParams({ state: 'open', per_page: '100', page: String(page) });
     const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('暂时无法读取 GitHub 投稿，请稍后重试。');
     const issues = await response.json();
-    submissions.push(...issues.map(parseSubmission).filter(Boolean));
+    submissions.push(...issues.map((issue) => parseSubmission(issue, repository)).filter(Boolean));
     if (issues.length < 100) return submissions;
   }
+}
+
+export async function listSubmissions() {
+  const [current, legacy] = await Promise.all([openSubmissions(reviewRepository), openSubmissions(legacyRepository)]);
+  return [...current, ...legacy];
 }
