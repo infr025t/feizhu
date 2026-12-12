@@ -25,8 +25,15 @@
       <text wx:if="{{showDate}}">{{review.date}}</text>
     </view>
     <view class="restaurant">{{review.restaurant}}</view>
-    <view class="rating"><text class="stars">★★★★★</text><text>{{review.score}} / 10</text></view>
+    <template is="review-rating" data="{{review}}" />
     <view class="review-copy"><text class="excerpt">{{review.body}}</text></view>
     <text class="text-link">查看完整评价</text>
+  </view>
+</template>
+
+<template name="review-rating">
+  <view class="rating">
+    <view class="stars" aria-hidden="true"><text>★★★★★</text><text class="star-fill" style="width:{{review.rating * 10}}%">★★★★★</text></view>
+    <text>{{review.score}} / 10</text>
   </view>
 </template>

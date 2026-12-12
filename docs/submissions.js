@@ -59,7 +59,7 @@ async function openSubmissions(repository) {
   for (let page = 1; ; page += 1) {
     const url = new URL(`https://api.github.com/repos/${repository}/issues`);
     url.search = new URLSearchParams({ state: 'open', per_page: '100', page: String(page) });
-    const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+    const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('暂时无法读取 GitHub 投稿，请稍后重试。');
     const issues = await response.json();
     submissions.push(...issues.map((issue) => parseSubmission(issue, repository)).filter(Boolean));
@@ -68,6 +68,8 @@ async function openSubmissions(repository) {
 }
 
 export async function listSubmissions() {
-  const [current, legacy] = await Promise.all([openSubmissions(reviewRepository), openSubmissions(legacyRepository)]);
-  return [...current, ...legacy];
+  const [current, legacy] = await Promise.allSettled([openSubmissions(reviewRepository), openSubmissions(legacyRepository)]);
+  if (current.status === 'rejected' && legacy.status === 'rejected') throw current.reason;
+  const warning = current.status === 'rejected' ? '新仓库的投稿暂时无法读取。' : legacy.status === 'rejected' ? '迁移前的投稿暂时无法读取。' : '';
+  return { entries: [...(current.value ?? []), ...(legacy.value ?? [])], warning };
 }

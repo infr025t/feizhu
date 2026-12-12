@@ -16,6 +16,7 @@ Page({
     view: 'home', navigation, latest: reviews[0] || null, dark: false, query: '', groupOnly: false,
     items: [], roots, children: [], category: '', categoryRoot: '', categoryName: '', group,
     deliveryStores: distinctStores(delivery), regionNames, drawRegion: 0, modeNames, drawMode: 0, result: null,
+    drawEmpty: !getRestaurants(dining, regionNames[0]).length,
     confetti: [], kinds: kinds.map((kind) => submissionKinds[kind]), kindIndex: 0, kind: kinds[0],
     submissionRegion: 0, foodSections, submissionCategory: 0, submissionError: '', handoff: null,
   },
@@ -96,7 +97,10 @@ Page({
 
   changeDraw(event) {
     const name = event.currentTarget.dataset.key;
-    this.setData({ [name]: Number(event.detail.value), result: null });
+    const value = Number(event.detail.value);
+    const region = regionNames[name === 'drawRegion' ? value : this.data.drawRegion];
+    clearTimeout(this.ribbonTimer);
+    this.setData({ [name]: value, result: null, drawEmpty: !getRestaurants(dining, region).length, confetti: [] });
   },
 
   draw() {

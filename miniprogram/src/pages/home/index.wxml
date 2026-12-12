@@ -54,7 +54,7 @@
           <view class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{drawRegion}}" bindchange="changeDraw" data-key="drawRegion"><view class="field-box">{{regionNames[drawRegion]}}</view></picker></view>
           <view class="form-field"><text>随机方式</text><picker range="{{modeNames}}" value="{{drawMode}}" bindchange="changeDraw" data-key="drawMode"><view class="field-box">{{modeNames[drawMode]}}</view></picker></view>
         </view>
-        <button class="primary" bindtap="draw">{{result ? '再抽一次' : '抽取'}}</button>
+        <button class="primary" bindtap="draw" disabled="{{drawEmpty}}">{{result ? '再抽一次' : '抽取'}}</button>
         <view wx:if="{{result}}" class="result" bindtap="viewReview" data-id="{{result.id}}">
           <text class="description">{{result.displayLocation}}</text><view class="restaurant">{{result.restaurant}}</view><text>{{result.score}} / 10</text><view class="text-link">查看评价</view>
         </view>

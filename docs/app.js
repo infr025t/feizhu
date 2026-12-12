@@ -2,7 +2,7 @@ import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } 
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { prepareSubmission, submissionKinds } from './submissions.js?v=20261211-5';
+import { prepareSubmission, submissionKinds } from './submissions.js?v=20261212-1';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
@@ -93,7 +93,7 @@ function versionedAsset(relativePath) {
 }
 
 async function getJson(url) {
-  const response = await fetch(url, { cache: 'no-cache' });
+  const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout?.(15000) });
   if (!response.ok) throw new Error('请求失败');
   return response.json();
 }
@@ -412,7 +412,7 @@ async function regionsPage() {
   section.append(loading);
   try {
     const [{ mountRegionBrowser }, reviews, registered] = await Promise.all([
-      import(versionedAsset('./region-browser.js')), getDiningReviews(), getJson(reviewStoreURL(regionsPath)).catch(() => []),
+      import(versionedAsset('./region-browser.js')), getDiningReviews(), getJson(reviewStoreURL(regionsPath)),
     ]);
     loading.remove();
     await mountRegionBrowser(section, { reviews, registered, renderPosts: renderPostFeed });

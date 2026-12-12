@@ -16,6 +16,7 @@ PHOTO = re.compile(r'\./assets/reviews/([a-f0-9]{64}\.(?:webp|jpg))\Z')
 DATA_FILES = {'reviews.json', 'regions.json', 'packaged.json'}
 DATA_ARCHIVE = 'https://codeload.github.com/infr025t/feizhu_reviews/tar.gz/refs/heads/main'
 PACKAGE_LIMIT = 2_000_000
+DETAIL_PHOTO_LIMIT = 1_760_000
 
 
 def read(path):
@@ -68,8 +69,33 @@ def review_paths(review):
     return paths
 
 
+def detail_photo_sources(stage, photos, galleries):
+    sources = {name: photos / name for gallery in galleries for name in gallery}
+    sizes = {name: path.stat().st_size for name, path in sources.items()}
+    limits = {}
+    for gallery in galleries:
+        if sum(sizes[name] for name in gallery) > DETAIL_PHOTO_LIMIT:
+            budget = DETAIL_PHOTO_LIMIT // len(gallery)
+            for name in gallery:
+                limits[name] = min(limits.get(name, budget), budget)
+    for name, budget in limits.items():
+        if sizes[name] <= budget:
+            continue
+        compact = stage.parent / 'compact-photos' / f'{sources[name].stem}-mini.jpg'
+        for edge in (960, 720, 540, 380, 240, 150):
+            make_jpeg(sources[name], compact, (edge, edge))
+            if compact.stat().st_size <= budget:
+                sources[name] = compact
+                break
+        else:
+            raise ValueError(f'配图 {name} 无法压缩到小程序分包容量内。')
+    return sources
+
+
 def photos_and_details(stage, reviews, photos):
     names = {review['id']: review_paths(review) for review in reviews}
+    sources = detail_photo_sources(stage, photos, names.values())
+    sizes = {name: path.stat().st_size for name, path in sources.items()}
     package_assets, package_posts, size = set(), [], 0
     packages = []
 
@@ -80,21 +106,19 @@ def photos_and_details(stage, reviews, photos):
         shutil.copytree(ROOT / 'templates/detail', target)
         for name in sorted(package_assets):
             (target / 'assets').mkdir(exist_ok=True)
-            shutil.copyfile(photos / name, target / 'assets' / name)
+            shutil.copyfile(sources[name], target / 'assets' / sources[name].name)
         for review in package_posts:
             review['detailRoute'] = route
-            review['photos'] = [f'/{package}/assets/{name}' for name in names[review['id']]]
+            review['photos'] = [f'/{package}/assets/{sources[name].name}' for name in names[review['id']]]
         packages.append({'root': package, 'pages': ['index']})
 
     for review in reviews:
         attachments = names[review['id']]
-        added = sum((photos / name).stat().st_size for name in attachments if name not in package_assets)
-        if package_posts and size + added > 1_760_000:
+        added = sum(sizes[name] for name in attachments if name not in package_assets)
+        if package_posts and size + added > DETAIL_PHOTO_LIMIT:
             flush()
             package_assets, package_posts, size = set(), [], 0
-            added = sum((photos / name).stat().st_size for name in attachments)
-        if added > 1_760_000:
-            raise ValueError(f"{review['id']} 的原图超过微信单个分包容量，请压缩该帖配图后重新构建。")
+            added = sum(sizes[name] for name in attachments)
         package_assets.update(attachments)
         package_posts.append(review)
         size += added

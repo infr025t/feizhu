@@ -1,10 +1,10 @@
-import { githubSession } from './github.js?v=5';
+import { githubSession } from './github.js?v=6';
 import { compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=7';
 import { categoriesPath, decisionsPath, reviewRepository, reviewStoreURL } from '../review-store.js?v=1';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
-import { listSubmissions, submissionKinds } from '../submissions.js?v=20261211-5';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261212-1';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -26,6 +26,7 @@ let atlasRequest = 0;
 let stateVersion = 0;
 let draftPhotos = [];
 let submissions = [];
+let inboxWarning = '';
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -210,7 +211,8 @@ $('new-review').addEventListener('click', () => openReview());
 
 function renderInbox(message) {
   const pending = submissions.filter(({ key }) => !state.decisions[key]);
-  $('inbox-status').textContent = message ?? (pending.length ? `${pending.length} 篇待审核` : '暂无待审核投稿。');
+  const status = message ?? (pending.length ? `${pending.length} 篇待审核` : inboxWarning ? '已读取的投稿中没有待审核稿件。' : '暂无待审核投稿。');
+  $('inbox-status').textContent = [status, inboxWarning].filter(Boolean).join(' ');
   $('inbox-list').replaceChildren(...pending.map((submission) => {
     const { number, url, author, title, review } = submission;
     const item = node('li', '', 'record');
@@ -255,7 +257,8 @@ async function loadInbox() {
     if (session !== account) return;
     state = latest;
     stateVersion += 1;
-    submissions = incoming;
+    submissions = incoming.entries;
+    inboxWarning = incoming.warning;
     render();
     renderInbox();
   } catch (error) {

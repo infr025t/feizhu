@@ -11,7 +11,7 @@
         <text>{{review.date}}</text>
       </view>
       <view class="restaurant">{{review.restaurant}}</view>
-      <view class="rating"><text class="stars">★★★★★</text><text>{{review.score}} / 10</text></view>
+      <template is="review-rating" data="{{review}}" />
       <view class="review-copy"><text class="full-text">{{review.body}}</text></view>
       <view class="gallery"><image wx:for="{{photos}}" wx:key="*this" src="{{item}}" mode="widthFix" data-url="{{item}}" bindtap="preview" /></view>
     </view>

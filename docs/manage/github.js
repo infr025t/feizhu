@@ -21,8 +21,9 @@ export function githubSession(token) {
     'X-GitHub-Api-Version': '2026-03-10',
   });
 
-  async function request(path, method = 'GET', data) {
+  async function request(path, method = 'GET', data, accept) {
     const requestHeaders = new Headers(headers);
+    if (accept) requestHeaders.set('Accept', accept);
     if (data !== undefined) requestHeaders.set('Content-Type', 'application/json');
     let response;
     try {
@@ -68,11 +69,7 @@ export function githubSession(token) {
   }
 
   async function readJson(path, ref) {
-    const file = await request(`${project}/contents/${path}?ref=${ref}`);
-    if (file.encoding !== 'base64' || typeof file.content !== 'string') {
-      throw new Error('GitHub 返回的数据格式无法读取。');
-    }
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0))));
+    return request(`${project}/contents/${path}?ref=${ref}`, 'GET', undefined, 'application/vnd.github.raw+json');
   }
 
   async function refresh() {
