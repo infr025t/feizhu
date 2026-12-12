@@ -69,7 +69,20 @@ Page({
     this.showMap();
   },
   pick(event) { this.choose(this.scene.options[Number(event.detail.value)]); },
-  tapMap(event) { this.choose(this.map?.hit(event.detail)); },
+  tapMap(event) {
+    const { map, scene } = this;
+    if (!map) return;
+    const touch = event.changedTouches?.[0];
+    const query = this.createSelectorQuery();
+    query.select('#atlas-hit-area').boundingClientRect();
+    query.selectViewport().scrollOffset();
+    query.exec(([area, scroll]) => {
+      if (!area || this.map !== map || this.scene !== scene) return;
+      const x = touch?.clientX ?? event.detail.x - (scroll?.scrollLeft ?? 0);
+      const y = touch?.clientY ?? event.detail.y - (scroll?.scrollTop ?? 0);
+      this.choose(map.hit({ x: x - area.left, y: y - area.top }));
+    });
+  },
   back() { if (this.trail.length) { this.trail.pop(); this.showMap(); } },
   resetMap() { this.trail = []; this.showMap(); },
 

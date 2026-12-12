@@ -5,10 +5,13 @@
     <view class="heading">其他地区</view>
     <view wx:if="{{mode === 'map'}}" class="panel atlas-panel">
       <view wx:if="{{leaf}}" class="pill count">已收录 {{leaf.stores}} 家店铺</view>
-      <view class="breadcrumb" bindtap="resetMap"><text wx:for="{{trail}}" wx:key="*this">{{index ? ' / ' : ''}}{{item}}</text></view>
+      <view class="atlas-toolbar">
+        <button wx:if="{{trail.length > 1}}" class="quiet map-back" bindtap="back">返回上一级</button>
+        <view class="breadcrumb" bindtap="resetMap"><text wx:for="{{trail}}" wx:key="*this">{{index ? ' / ' : ''}}{{item}}</text></view>
+      </view>
       <view class="atlas-stage">
-        <canvas type="2d" id="atlas-canvas" bindtap="tapMap" />
-        <button class="quiet map-back" bindtap="back" disabled="{{trail.length < 2}}">返回上一级</button>
+        <canvas type="2d" id="atlas-canvas" />
+        <view id="atlas-hit-area" class="map-hit-area" bindtap="tapMap" />
       </view>
       <picker wx:if="{{choices.length}}" range="{{choices}}" bindchange="pick"><view class="field-box choose">选择地图地区 ▾</view></picker>
       <view wx:if="{{unplaced.length && trail.length === 1}}" class="places">
