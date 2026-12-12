@@ -163,7 +163,9 @@ Page({
     try {
       const draft = submissionDraft(wx.getStorageSync(draftKey));
       if (!draft) return;
-      const { kind, region, category, ...draftText } = draft;
+      // Explicit fields avoid a missing SWC object-rest helper when WeChat loads pages on demand.
+      const { kind, region, category, rating, restaurant, location, body } = draft;
+      const draftText = { rating, restaurant, location, body };
       const submissionRegion = regionNames.indexOf(region);
       const submissionCategory = foodSections.findIndex((item) => item.id === category);
       const missing = kind === 'packaged' ? submissionCategory < 0 : kind !== 'delivery' && submissionRegion < 0;
