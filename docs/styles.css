@@ -155,6 +155,8 @@ p, h1, h2 { margin: 0; }
 .submission-panel .primary-button { margin-top: .3rem; }
 .submission-message { color: var(--accent-deep); }
 .submission-message:empty { display: none; }
+.draft-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--muted); font-size: .87rem; }
+.draft-tools button { flex: none; background: transparent; color: var(--accent-deep); border: 0; font-weight: 700; min-height: 2.5rem; cursor: pointer; }
 .submission-copy { display: grid; gap: .65rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); }
 .submission-copy-fields { display: grid; gap: .5rem; }
 .submission-copy .primary-button { justify-self: start; }
@@ -183,6 +185,15 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 
 .draw-page { max-width: 48rem; text-align: center; }
 .draw-panel { padding: clamp(1.2rem, 5vw, 2.8rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.draw-scope { display: flex; max-width: 24rem; margin: 0 auto 1.5rem; padding: .25rem; background: var(--soft); border-radius: 2rem; }
+.draw-scope button { flex: 1; cursor: pointer; border: 0; background: transparent; color: var(--muted); border-radius: inherit; font-weight: 750; padding: .7rem .25rem; }
+.draw-scope button[aria-pressed="true"] { color: var(--accent-deep); background: var(--card); box-shadow: 0 1px 4px #30251022; }
+.draw-options, .result-meta { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .3rem .75rem; }
+.draw-options { margin: 1rem 0 .45rem; }
+.draw-options label { display: flex; align-items: center; gap: .35rem; cursor: pointer; border: 0; padding: 0; font-size: .88rem; font-weight: 650; min-height: 2.5rem; }
+.draw-options input { accent-color: var(--accent-deep); width: 1rem; height: 1rem; margin: 0; }
+.draw-count, .post-count { font-size: .88rem; line-height: 1.6; color: var(--muted); }
+.draw-form .primary-button { margin-top: 1rem; }
 .draw-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); text-align: left; gap: 1rem; }
 .draw-fields label { display: grid; gap: .5rem; min-width: 0; font-weight: 750; }
 .draw-fields select { width: 100%; font-weight: 500; }
@@ -190,10 +201,8 @@ select { appearance: none; max-width: 100%; min-width: 0; padding: .75rem 2.25re
 .primary-button:hover { background: #9b3827; }
 .primary-button:disabled { background: #817c6d; cursor: default; }
 .result-card { display: grid; justify-items: center; gap: .35rem; margin-top: 1.65rem; padding: 1.35rem .75rem; border: 1px solid var(--soft-line); border-radius: 1rem; background: var(--soft); overflow-wrap: anywhere; }
-.result-meta, .draw-empty { color: var(--muted); }
-.result-meta .sample { margin-left: .45rem; }
+.result-meta { color: var(--muted); }
 .result-card .rating { margin-block: .3rem .5rem; }
-.draw-empty { margin-top: 1.25rem; }
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
 
 .regions-page { width: min(var(--page-width), 70rem); padding-top: .9rem; }

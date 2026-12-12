@@ -78,6 +78,8 @@ dialog::backdrop { background: #16332dd0; }
 .photo-previews li { display: grid; gap: .35rem; padding: .35rem; border: 1px solid var(--line); border-radius: .65rem; }
 .photo-previews img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: var(--mint); border-radius: .4rem; }
 .photo-previews button { font-size: .82rem; }
+.photo-previews .cover-label { display: grid; place-items: center; min-height: 2.75rem; border-radius: .65rem; background: var(--blush); color: #733c2b; font-size: .82rem; font-weight: 750; }
+.photo-previews li:has(.cover-label) { border-color: var(--pine); }
 .inbox-list { display: grid; gap: .7rem; padding: 0; margin: .65rem 0; list-style: none; }
 .inbox-list .meta a { display: inline-block; padding-block: .35rem; }
 .inbox-copy { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .4rem; }

@@ -1,5 +1,5 @@
 import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, placeKey, regionName, selectPosts } from './geography.js?v=20261210-7';
-import { restaurantKey } from './draw.js?v=20261210-7';
+import { restaurantKey } from './draw.js?v=20261212-2';
 
 const levels = { continent: '选择洲', country: '选择国家或地区', division: '选择省级行政区或直达城市', city: '选择城市', zone: '选择陵水分区' };
 const nightContinents = { AS: '#506a48', AF: '#796047', EU: '#655772', SA: '#75623e', NA: '#476448', OC: '#805d52' };

@@ -14,6 +14,14 @@
   </view>
 </template>
 
+<template name="feed-order">
+  <view class="controls feed-order">
+    <text class="description">{{count}} 篇</text>
+    <picker range="{{sortOptions}}" range-key="label" bindchange="sort" value="{{sortBy}}"><view class="pill">{{sortOptions[sortBy].label}} ▾</view></picker>
+    <view class="pill" bindtap="direction" aria-label="切换排序方向">{{ascending ? sortOptions[sortBy].ascending : sortOptions[sortBy].descending}}</view>
+  </view>
+</template>
+
 <template name="review-card">
   <view class="review {{cover ? '' : 'text-card'}}" bindtap="viewReview" data-id="{{review.id}}">
     <image wx:if="{{cover}}" class="cover" src="{{review.thumb}}" mode="aspectFill" lazy-load />

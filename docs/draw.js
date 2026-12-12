@@ -1,17 +1,29 @@
+import { diningService } from './dining-service.js?v=20261211-1';
+
 export const UNIVERSITY = '大学城';
 export const restaurantKey = (name) => name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 
-export function getRestaurants(reviews, region) {
+export function getRestaurants(reviews, region, { delivery = false, groupOnly = false, includeExamples = false } = {}) {
   const groups = new Map();
   for (const review of reviews) {
-    if (review.region !== region) continue;
+    if ((!includeExamples && review.example) || (groupOnly && review.groupManaged !== true)) continue;
+    const service = diningService(review);
+    if (!service) continue;
+    const eligible = delivery ? service !== 'dining' : service !== 'delivery' && review.region === region;
+    if (!eligible) continue;
     const name = restaurantKey(review.restaurant);
     const group = groups.get(name) ?? { review, total: 0, count: 0 };
     group.total += review.rating;
     group.count += 1;
     groups.set(name, group);
   }
-  return [...groups.values()].map(({ review, total, count }) => ({ review, rating: total / count }));
+  return [...groups.values()].map(({ review, total, count }) => ({ review, rating: total / count, count }));
+}
+
+export function drawHint(count, { groupOnly, includeExamples }) {
+  if (count) return `可抽取 ${count} 家店 · 同店多篇评价取平均分`;
+  if (groupOnly) return '没有符合条件的店铺，试试取消群管理筛选。';
+  return includeExamples ? '这里还没有可抽取的店铺。' : '这里暂无非示例店铺，可换个地区或勾选「包含示例店」。';
 }
 
 export function drawRestaurant(restaurants, mode, random = Math.random) {

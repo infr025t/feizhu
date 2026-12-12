@@ -48,14 +48,12 @@ def module(path, data):
     path.write_text(f'export default JSON.parse({literal});\n', encoding='utf-8')
 
 
-def make_jpeg(source, output, size, crop=None):
+def make_jpeg(source, output, size, quality=87):
     output.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(source) as original:
         image = ImageOps.exif_transpose(original)
-        if crop:
-            image = image.crop(crop)
         image.thumbnail(size, Image.Resampling.LANCZOS)
-        image.convert('RGB').save(output, format='JPEG', quality=87 if not crop else 98, optimize=True)
+        image.convert('RGB').save(output, format='JPEG', quality=quality, optimize=True)
 
 
 def review_paths(review):
@@ -112,6 +110,7 @@ def photos_and_details(stage, reviews, photos):
             review['photos'] = [f'/{package}/assets/{sources[name].name}' for name in names[review['id']]]
         packages.append({'root': package, 'pages': ['index']})
 
+    thumbs = {}
     for review in reviews:
         attachments = names[review['id']]
         added = sum(sizes[name] for name in attachments if name not in package_assets)
@@ -127,11 +126,16 @@ def photos_and_details(stage, reviews, photos):
             source = attachments[0]
             thumb = f'{source.rsplit(".", 1)[0]}.jpg'
             path = stage / 'assets/thumbs' / thumb
-            if not path.exists():
-                make_jpeg(photos / source, path, (360, 260))
+            thumbs[path] = photos / source
             review['thumb'] = f'/assets/thumbs/{thumb}'
     if package_posts:
         flush()
+    # Leave room in the main package for more posts without touching gallery images.
+    for size, quality in [((360, 260), 85), ((320, 240), 80), ((260, 190), 77), ((200, 150), 75)]:
+        for path, source in thumbs.items():
+            make_jpeg(source, path, size, quality)
+        if sum(path.stat().st_size for path in thumbs) <= 820_000:
+            break
     return packages
 
 
@@ -169,16 +173,13 @@ def build(stage, data):
     make_jpeg(WEB / 'assets/review-placeholder.png', assets / 'placeholder.jpg', (680, 460))
     group = read(WEB / 'group.json')
     qr = WEB / group['qr']
-    crop = group.get('crop')
-    bounds = (crop['left'], crop['top'], crop['left'] + crop['size'], crop['top'] + crop['size']) if crop else None
     shutil.copyfile(qr, assets / 'group-full.jpg')
-    make_jpeg(qr, assets / 'group-qr.jpg', (890, 890), bounds)
     reviews = read(data / 'reviews.json')
     packages = photos_and_details(stage, reviews, data / 'assets/reviews')
     packages.append(maps(stage))
     module(stage / 'shared/data.js', {'reviews': reviews, 'regions': read(data / 'regions.json'),
                                      'categories': read(data / 'packaged.json'), 'group': group})
-    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'submissions']:
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions']:
         content = (WEB / f'{name}.js').read_text(encoding='utf-8')
         content = re.sub(r"(from ['\"]\./[^?'\"]+)\?v=[^'\"]+", r'\1', content)
         (stage / 'shared' / f'{name}.js').write_text(content, encoding='utf-8')

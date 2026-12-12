@@ -1,11 +1,14 @@
-import { categories, delivery, dining, distinctStores, filterKey, group, matching, navigation, openReview, regionNames, reviews, themeKey } from '../../shared/model.js';
-import { drawRestaurant, getRestaurants, UNIVERSITY } from '../../shared/draw.js';
+import { categories, delivery, dining, distinctStores, filterKey, group, navigation, openReview, regionNames, reviews, themeKey } from '../../shared/model.js';
+import { matching, sortOptions } from '../../shared/review-list.js';
+import { drawHint, drawRestaurant, getRestaurants, UNIVERSITY } from '../../shared/draw.js';
 import { categoryOptions } from '../../shared/packaged-catalog.js';
-import { prepareSubmission, submissionKinds } from '../../shared/submissions.js';
+import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from '../../shared/submissions.js';
 
 const roots = categories.filter((item) => !item.parent);
 const kinds = Object.keys(submissionKinds);
 const foodSections = categoryOptions(categories);
+const draftNotice = '草稿自动保存在本机，提交后可手动清空。';
+const blankFields = { rating: '', restaurant: '', location: '', body: '' };
 const modes = ['uniform', 'weak', 'strong'];
 const modeNames = ['完全不加权', '按评分弱加权（50%）', '按评分强加权（100%）'];
 const views = new Set(['home', 'university', 'packaged', 'delivery', 'group', 'today', 'submit']);
@@ -16,13 +19,16 @@ Page({
     view: 'home', navigation, latest: reviews[0] || null, dark: false, query: '', groupOnly: false,
     items: [], roots, children: [], category: '', categoryRoot: '', categoryName: '', group,
     deliveryStores: distinctStores(delivery), regionNames, drawRegion: 0, modeNames, drawMode: 0, result: null,
-    drawEmpty: !getRestaurants(dining, regionNames[0]).length,
+    sortOptions, sortBy: 0, ascending: false,
+    drawDelivery: false, includeExamples: false, drawEmpty: true, drawStatus: '',
     confetti: [], kinds: kinds.map((kind) => submissionKinds[kind]), kindIndex: 0, kind: kinds[0],
     submissionRegion: 0, foodSections, submissionCategory: 0, submissionError: '', handoff: null,
+    draftText: { ...blankFields }, hasDraft: false, draftNotice,
   },
 
   onLoad(options = {}) {
     this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly: !!wx.getStorageSync(filterKey) });
+    this.restoreDraft();
     this.show(options.view === 'regions' ? 'home' : options.view, options.category);
     this.initialRoute = options;
   },
@@ -34,15 +40,21 @@ Page({
   },
 
   onShow() {
-    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly: !!wx.getStorageSync(filterKey) });
+    const groupOnly = !!wx.getStorageSync(filterKey);
+    const changed = groupOnly !== this.data.groupOnly;
+    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly });
+    if (changed && this.data.view === 'today') this.refreshDraw();
     this.filterPosts();
   },
-  onUnload() { clearTimeout(this.ribbonTimer); },
+  onHide() { this.flushDraft(); },
+  onUnload() { this.flushDraft(); clearTimeout(this.ribbonTimer); },
 
   show(view, category) {
+    this.flushDraft();
     const next = views.has(view) ? view : 'home';
     this.setData({ view: next, query: '', handoff: null, submissionError: '' });
     if (next === 'packaged') this.chooseCategory(category || roots[0]?.id);
+    else if (next === 'today') this.refreshDraw();
     else this.filterPosts();
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
@@ -76,11 +88,15 @@ Page({
     const groupOnly = event.detail.value.length > 0;
     wx.setStorageSync(filterKey, groupOnly);
     this.setData({ groupOnly });
-    this.filterPosts();
+    if (this.data.view === 'today') this.refreshDraw();
+    else this.filterPosts();
   },
 
+  sort(event) { this.setData({ sortBy: Number(event.detail.value) }); this.filterPosts(); },
+  direction() { this.setData({ ascending: !this.data.ascending }); this.filterPosts(); },
+
   filterPosts() {
-    const { view, category, query, groupOnly } = this.data;
+    const { view, category, query, groupOnly, sortBy, ascending } = this.data;
     let list = [];
     if (view === 'university') list = dining.filter(({ region }) => region === UNIVERSITY);
     if (view === 'delivery') list = delivery;
@@ -88,7 +104,7 @@ Page({
       const keys = new Set([category, ...categories.filter(({ parent }) => parent === category).map(({ id }) => id)]);
       list = reviews.filter((review) => keys.has(review.category));
     }
-    this.setData({ items: matching(list, query, groupOnly) });
+    this.setData({ items: matching(list, query, groupOnly, sortOptions[sortBy].key, ascending) });
   },
 
   viewReview(event) { openReview(event.currentTarget.dataset.id); },
@@ -97,16 +113,29 @@ Page({
 
   changeDraw(event) {
     const name = event.currentTarget.dataset.key;
-    const value = Number(event.detail.value);
-    const region = regionNames[name === 'drawRegion' ? value : this.data.drawRegion];
+    this.setData({ [name]: name === 'includeExamples' ? event.detail.value.length > 0 : Number(event.detail.value) });
+    this.refreshDraw();
+  },
+
+  chooseScope(event) {
+    const drawDelivery = event.currentTarget.dataset.scope === 'delivery';
+    if (drawDelivery === this.data.drawDelivery) return;
+    this.setData({ drawDelivery });
+    this.refreshDraw();
+  },
+
+  refreshDraw() {
+    const { drawRegion, drawDelivery, groupOnly, includeExamples } = this.data;
+    const options = { delivery: drawDelivery, groupOnly, includeExamples };
+    this.pool = getRestaurants(reviews, regionNames[drawRegion], options);
     clearTimeout(this.ribbonTimer);
-    this.setData({ [name]: value, result: null, drawEmpty: !getRestaurants(dining, region).length, confetti: [] });
+    this.setData({ result: null, drawEmpty: !this.pool.length, drawStatus: drawHint(this.pool.length, options), confetti: [] });
   },
 
   draw() {
-    const result = drawRestaurant(getRestaurants(dining, regionNames[this.data.drawRegion]), modes[this.data.drawMode]);
+    const result = drawRestaurant(this.pool, modes[this.data.drawMode]);
     clearTimeout(this.ribbonTimer);
-    this.setData({ result: result ? { ...result.review, score: result.rating.toFixed(1) } : null,
+    this.setData({ result: result ? { ...result.review, count: result.count, score: result.rating.toFixed(1) } : null,
       drawEmpty: !result, confetti: [] }, () => {
       if (!result) return;
       this.setData({ confetti: particles });
@@ -116,14 +145,65 @@ Page({
 
   changeKind(event) {
     const kindIndex = Number(event.detail.value);
-    this.setData({ kindIndex, kind: kinds[kindIndex], handoff: null, submissionError: '' });
+    this.setData({ kindIndex, kind: kinds[kindIndex] });
+    this.draftChanged();
   },
 
   changeSubmission(event) {
-    this.setData({ [event.currentTarget.dataset.key]: Number(event.detail.value), handoff: null });
+    this.setData({ [event.currentTarget.dataset.key]: Number(event.detail.value) });
+    this.draftChanged();
+  },
+
+  editText(event) {
+    this.setData({ [`draftText.${event.currentTarget.dataset.key}`]: event.detail.value });
+    this.draftChanged();
+  },
+
+  restoreDraft() {
+    try {
+      const draft = submissionDraft(wx.getStorageSync(draftKey));
+      if (!draft) return;
+      const { kind, region, category, ...draftText } = draft;
+      const submissionRegion = regionNames.indexOf(region);
+      const submissionCategory = foodSections.findIndex((item) => item.id === category);
+      const missing = kind === 'packaged' ? submissionCategory < 0 : kind !== 'delivery' && submissionRegion < 0;
+      this.setData({ kind, kindIndex: kinds.indexOf(kind), submissionRegion, submissionCategory,
+        draftText, hasDraft: true, draftNotice: missing ? '已恢复草稿，请重新选择地区或栏目。' : '已恢复本机草稿，提交后可手动清空。' });
+    } catch { this.setData({ draftNotice: '无法读取本机草稿，请保留原稿。' }); }
+  },
+
+  draftChanged() {
+    this.setData({ handoff: null, submissionError: '' });
+    clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => this.flushDraft(), 250);
+  },
+
+  flushDraft() {
+    if (this.draftTimer == null) return;
+    clearTimeout(this.draftTimer);
+    this.draftTimer = null;
+    const { kind, submissionRegion, submissionCategory, draftText } = this.data;
+    const draft = submissionDraft({ ...draftText, kind, region: regionNames[submissionRegion], category: foodSections[submissionCategory]?.id });
+    this.setData({ hasDraft: !!draft });
+    try {
+      if (draft) wx.setStorageSync(draftKey, draft);
+      else wx.removeStorageSync(draftKey);
+      this.setData({ draftNotice: draft ? '草稿已保存到本机，提交后可手动清空。' : draftNotice });
+    } catch { this.setData({ draftNotice: '本机存储不可用，草稿未能同步，请保留原稿。' }); }
+  },
+
+  clearDraft() {
+    wx.showModal({ title: '清空本机投稿草稿？', content: '已提交到 GitHub 的内容不受影响。', confirmText: '清空',
+      success: ({ confirm }) => {
+        if (!confirm) return;
+        this.setData({ draftText: { ...blankFields }, kind: kinds[0], kindIndex: 0, submissionRegion: 0, submissionCategory: 0 });
+        this.draftChanged();
+        this.flushDraft();
+      } });
   },
 
   submitReview(event) {
+    this.flushDraft();
     const { kind, submissionRegion, submissionCategory } = this.data;
     try {
       const prepared = prepareSubmission({ ...event.detail.value, kind, region: regionNames[submissionRegion],

@@ -13,7 +13,6 @@ export const reviews = snapshot.reviews.map((review) => {
     serviceLabel: service ? diningServiceLabels[service] : '',
     displayLocation: review.location || (service === 'delivery' ? '黎安大学城配送' : '预包装食品'),
     date: Number.isFinite(time) ? new Date(time + 28_800_000).toISOString().slice(0, 10) : '',
-    search: [review.restaurant, review.region, review.location, review.body].join(' ').normalize('NFKC').toLowerCase(),
   };
 }).sort((a, b) => b.time - a.time);
 
@@ -28,11 +27,6 @@ export const navigation = [
 export const themeKey = 'feizhu-theme';
 export const filterKey = 'feizhu-group-managed-only';
 
-export function matching(reviews, query, groupOnly) {
-  const terms = query.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return reviews.filter((review) => (!groupOnly || review.groupManaged === true) && terms.every((term) => review.search.includes(term)));
-}
-
 export function distinctStores(reviews) {
   return new Set(reviews.map(({ restaurant }) => restaurantKey(restaurant))).size;
 }
@@ -40,4 +34,5 @@ export function distinctStores(reviews) {
 export function openReview(id) {
   const review = reviews.find((item) => item.id === id);
   if (review) wx.navigateTo({ url: `${review.detailRoute}?review=${encodeURIComponent(id)}` });
+  else wx.showToast({ title: '当前版本暂无这篇评价', icon: 'none' });
 }

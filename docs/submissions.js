@@ -6,6 +6,18 @@ const issuePage = (repository) => `https://github.com/${repository}/issues`;
 const prefix = '[食评投稿]';
 const marker = '<!-- feizhu-review:v1 -->';
 export const submissionKinds = { ...diningServiceLabels, packaged: '预包装食品' };
+export const draftKey = 'feizhu-submission-draft-v1';
+
+// Keep unfinished fields as text. A region name and category ID survive reordering.
+export function submissionDraft(input) {
+  const data = {};
+  for (const [name, limit] of Object.entries({ rating: 16, restaurant: 100, location: 80, body: 6000, region: 45, category: 100 })) {
+    data[name] = typeof input?.[name] === 'string' ? input[name].slice(0, limit) : '';
+  }
+  if (![data.rating, data.restaurant, data.location, data.body].some((value) => value.trim())) return null;
+  data.kind = Object.prototype.hasOwnProperty.call(submissionKinds, input.kind) ? input.kind : 'dining';
+  return data;
+}
 const fields = { kind: '类型', restaurant: '名称', region: '地区', category: '食品栏目', location: '说明地点', rating: '评分' };
 
 function normalize(input) {

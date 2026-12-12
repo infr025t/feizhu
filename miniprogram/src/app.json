@@ -1,5 +1,6 @@
 {
   "pages": ["pages/home/index"],
+  "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "肥猪俱乐部",
     "navigationBarBackgroundColor": "#faf7ef",

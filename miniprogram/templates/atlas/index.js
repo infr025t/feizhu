@@ -1,6 +1,7 @@
 import { bindCanvas } from './canvas.js';
 import { geographicGroups, locate, postsAt } from './atlas-data.js';
-import { distinctStores, filterKey, matching, navigation, openReview, themeKey } from '../shared/model.js';
+import { distinctStores, filterKey, navigation, openReview, themeKey } from '../shared/model.js';
+import { matching, sortOptions } from '../shared/review-list.js';
 
 const groups = geographicGroups();
 const locations = new Map([...groups.places, ...groups.unplaced].map((place) => [place.id, place]));
@@ -11,7 +12,7 @@ Page({
     domestic: groups.domestic.map(({ id, name, provinces }) => ({ id, name, provinces: provinces.map(({ id, name, locations }) => ({ id, name, locations })) })),
     foreign: groups.foreign, unplaced: groups.unplaced,
     trail: [], choices: [], leaf: null, query: '', groupOnly: false, sortBy: 0, ascending: false, items: [],
-    sortOptions: ['按发布时间排序', '按评分排序'],
+    sortOptions,
   },
 
   onLoad() {
@@ -114,15 +115,11 @@ Page({
     this.setData({ groupOnly });
     this.filter();
   },
-  sort(event) { this.setData({ sortBy: Number(event.detail.value), ascending: false }); this.filter(); },
+  sort(event) { this.setData({ sortBy: Number(event.detail.value) }); this.filter(); },
   direction() { this.setData({ ascending: !this.data.ascending }); this.filter(); },
   filter() {
     const { mode, sortBy, query, groupOnly, ascending } = this.data;
-    const items = mode === 'map' && !this.selected ? [] : matching(postsAt(this.selected), query, groupOnly);
-    if (!this.selected) {
-      const sign = ascending ? 1 : -1;
-      items.sort((a, b) => sign * (sortBy === 0 ? a.time - b.time : a.rating - b.rating) || b.time - a.time);
-    }
+    const items = mode === 'map' && !this.selected ? [] : matching(postsAt(this.selected), query, groupOnly, sortOptions[sortBy].key, ascending);
     this.setData({ items });
   },
   viewReview(event) { openReview(event.currentTarget.dataset.id); },

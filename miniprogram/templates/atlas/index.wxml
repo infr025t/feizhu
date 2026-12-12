@@ -50,10 +50,7 @@
         <input class="search" type="text" value="{{query}}" bindinput="queryInput" placeholder="搜索餐厅、地点或评价内容" />
         <checkbox-group bindchange="changeFilter" class="leader-filter"><label><checkbox value="managed" checked="{{groupOnly}}" />仅推送群管理编写</label></checkbox-group>
       </view>
-      <view wx:if="{{!leaf}}" class="controls">
-        <picker range="{{sortOptions}}" bindchange="sort" value="{{sortBy}}"><view class="pill">{{sortOptions[sortBy]}} ▾</view></picker>
-        <view class="pill" bindtap="direction">{{ascending ? '正序' : '倒序'}}</view>
-      </view>
+      <template is="feed-order" data="{{count: items.length, sortOptions, sortBy, ascending}}" />
       <view wx:if="{{items.length}}" class="grid-feed"><block wx:for="{{items}}" wx:key="id"><template is="review-card" data="{{review: item, cover: true, showDate: true}}" /></block></view>
       <view wx:else class="panel notice">{{query || groupOnly ? '未找到符合条件的帖子。' : '该地区暂未发布评价。'}}</view>
     </view>

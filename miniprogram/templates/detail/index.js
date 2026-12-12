@@ -23,6 +23,7 @@ Page({
   preview(event) { wx.previewImage({ current: event.currentTarget.dataset.url, urls: this.data.photos }); },
   onShareAppMessage() {
     const review = this.data.review;
-    return { title: review?.restaurant || '肥猪俱乐部', path: review ? `${review.detailRoute}?review=${encodeURIComponent(review.id)}` : '/pages/home/index' };
+    // Package assignments change as galleries grow. Resolve the current route from the review ID.
+    return { title: review?.restaurant || '肥猪俱乐部', path: review ? `/pages/home/index?review=${encodeURIComponent(review.id)}` : '/pages/home/index' };
   },
 });

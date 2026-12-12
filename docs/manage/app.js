@@ -4,7 +4,7 @@ import { categoriesPath, decisionsPath, reviewRepository, reviewStoreURL } from 
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
-import { listSubmissions, submissionKinds } from '../submissions.js?v=20261212-1';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261212-2';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -157,15 +157,32 @@ function renderPhotoPreviews() {
     const image = node('img', '');
     image.src = photo.url ?? reviewStoreURL(photo.path);
     image.alt = `配图 ${index + 1}`;
-    const remove = node('button', `移除第 ${index + 1} 张`, 'flat');
+    item.append(image);
+    if (index === 0) {
+      const cover = node('span', '当前封面', 'cover-label');
+      cover.tabIndex = -1;
+      item.append(cover);
+    } else {
+      const cover = node('button', '设为封面', 'flat');
+      cover.type = 'button';
+      cover.setAttribute('aria-label', `将第 ${index + 1} 张设为封面`);
+      cover.addEventListener('click', () => {
+        draftPhotos.splice(index, 1);
+        draftPhotos.unshift(photo);
+        renderPhotoPreviews();
+        list.querySelector('.cover-label').focus();
+      });
+      item.append(cover);
+    }
+    const remove = node('button', `移除第 ${index + 1} 张`, 'quiet-danger remove-photo');
     remove.type = 'button';
     remove.addEventListener('click', () => {
       if (photo.url) URL.revokeObjectURL(photo.url);
       draftPhotos.splice(draftPhotos.indexOf(photo), 1);
       renderPhotoPreviews();
-      (list.querySelectorAll('button')[index] ?? reviewForm.elements.image).focus();
+      (list.querySelectorAll('.remove-photo')[index] ?? reviewForm.elements.image).focus();
     });
-    item.append(image, remove);
+    item.append(remove);
     return item;
   }));
 }
@@ -182,7 +199,29 @@ reviewForm.elements.image.addEventListener('change', (event) => {
   input.value = '';
   renderPhotoPreviews();
 });
-$('review-editor').addEventListener('close', () => resetPhotos());
+
+function reviewSnapshot() {
+  const fields = Array.from(reviewForm.elements)
+    .filter(({ name }) => name && name !== 'image')
+    .map((field) => field.type === 'checkbox' ? field.checked : field.value);
+  return JSON.stringify([fields, draftPhotos.map((photo) => photo.url ?? photo.path)]);
+}
+
+function unsaved() {
+  return $('review-editor').open && draft?.initial !== reviewSnapshot();
+}
+
+function warnBeforeLeaving(event) {
+  if (unsaved()) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+}
+
+$('review-editor').addEventListener('close', () => {
+  window.removeEventListener('beforeunload', warnBeforeLeaving);
+  resetPhotos();
+});
 
 function openReview(review, submission) {
   draft = review && !submission ? { previous: review, id: review.id, createdAt: review.createdAt }
@@ -205,6 +244,8 @@ function openReview(review, submission) {
     elements.groupManaged.checked = review.groupManaged === true;
   }
   updateReviewKind();
+  draft.initial = reviewSnapshot();
+  window.addEventListener('beforeunload', warnBeforeLeaving);
   $('review-editor').showModal();
 }
 $('new-review').addEventListener('click', () => openReview());
@@ -267,6 +308,7 @@ async function loadInbox() {
 }
 
 async function rejectSubmission(submission) {
+  if (!window.confirm(`确定不采用「${submission.review?.restaurant ?? submission.title}」？这篇投稿将从待审核列表移除。`)) return;
   lockInbox(true);
   $('inbox-status').textContent = '正在保存审核结果…';
   stateVersion += 1;
@@ -375,9 +417,13 @@ places.division.addEventListener('change', listCities);
 places.city.addEventListener('change', showCityFields);
 
 for (const dialog of document.querySelectorAll('dialog')) {
-  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+  function canClose() {
+    if (dialog.querySelector('[type="submit"]')?.disabled || dialog.querySelector('[data-close]').disabled) return false;
+    return dialog !== $('review-editor') || !unsaved() || window.confirm('评价有未保存的修改，确定放弃文字和配图的改动？');
+  }
+  dialog.querySelector('[data-close]').addEventListener('click', () => { if (canClose()) dialog.close(); });
   dialog.addEventListener('cancel', (event) => {
-    if (dialog.querySelector('[type="submit"]')?.disabled || dialog.querySelector('[data-close]').disabled) event.preventDefault();
+    if (!canClose()) event.preventDefault();
   });
 }
 

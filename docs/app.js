@@ -1,8 +1,9 @@
-import { UNIVERSITY, drawRestaurant, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261210-7';
+import { UNIVERSITY, drawRestaurant, drawHint, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261212-2';
+import { matching, sortOptions as postSortOptions } from './review-list.js?v=20261212-2';
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { prepareSubmission, submissionKinds } from './submissions.js?v=20261212-1';
+import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261212-2';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
@@ -115,15 +116,15 @@ function isDeliveryReview(review) {
 }
 
 async function getRegionCatalog() {
-  const [reviews, saved] = await Promise.all([getDiningReviews(), getJson(reviewStoreURL(regionsPath)).catch(() => [])]);
-  const regions = new Set([...saved.map(regionName), ...reviews.map((review) => review.region)]);
+  const [reviews, saved] = await Promise.all([getReviews(), getJson(reviewStoreURL(regionsPath)).catch(() => [])]);
+  const regions = new Set([...saved.map(regionName), ...reviews.filter(isRegionalReview).map((review) => review.region)]);
   regions.delete(UNIVERSITY);
   return { reviews, regions: [...regions].sort((a, b) => a.localeCompare(b, 'zh-CN')) };
 }
 
-function reviewLink(review, label, className) {
+function reviewLink(review, label, className, delivery = view === 'delivery') {
   const link = element('a', className, label);
-  const source = view === 'delivery' ? 'view=delivery&' : '';
+  const source = delivery ? 'view=delivery&' : '';
   link.href = `./?${source}review=${encodeURIComponent(review.id)}`;
   return link;
 }
@@ -269,12 +270,25 @@ async function deliveryListings() {
   }
 }
 
-const postSortOptions = [
-  { key: 'rating', label: '按评分排序', ascending: '低分优先', descending: '高分优先' },
-  { key: 'published', label: '按发布时间排序', ascending: '最早优先', descending: '最新优先' },
-];
+function managedFilter(update) {
+  const label = element('label', 'post-managed');
+  const checkbox = element('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = groupManagedOnly;
+  label.append(checkbox, document.createTextNode('仅推送群管理编写'));
+  checkbox.addEventListener('feizhu-group-filter', update);
+  checkbox.addEventListener('change', () => {
+    groupManagedOnly = checkbox.checked;
+    try { localStorage.setItem(manageFilterKey, groupManagedOnly ? 'yes' : 'no'); } catch {}
+    for (const option of document.querySelectorAll('.post-managed input')) {
+      option.checked = groupManagedOnly;
+      option.dispatchEvent(new Event('feizhu-group-filter'));
+    }
+  });
+  return label;
+}
 
-function postSortControl(ordering, updatePosts) {
+function postSortControl(ordering, updatePosts, all) {
   const control = element('div', 'post-sort');
   const direction = element('button', 'sort-direction');
   const caret = element('button', 'sort-toggle');
@@ -283,9 +297,9 @@ function postSortControl(ordering, updatePosts) {
   glyph.setAttribute('aria-hidden', 'true');
   caret.append(glyph);
   caret.setAttribute('aria-label', '选择排序方式');
-  caret.setAttribute('aria-controls', 'post-sort-options');
   const menu = element('div', 'sort-options');
-  menu.id = 'post-sort-options';
+  menu.id = all ? 'all-post-sort-options' : 'post-sort-options';
+  caret.setAttribute('aria-controls', menu.id);
   const options = postSortOptions.map((option) => {
     const choice = element('button', 'sort-option', option.label);
     choice.type = 'button';
@@ -348,58 +362,29 @@ function renderPostFeed(container, title, entries, { all = false, close, package
   input.type = 'search';
   input.placeholder = packaged ? '食品名称或评价内容' : '餐厅、地点或评价内容';
   label.append(input);
-  const filter = element('label', 'post-managed');
-  const checkbox = element('input');
-  checkbox.type = 'checkbox';
-  checkbox.checked = groupManagedOnly;
-  filter.append(checkbox, document.createTextNode('仅推送群管理编写'));
-  tools.append(label, filter);
-  const status = element('p', 'visually-hidden');
+  tools.append(label, managedFilter(updatePosts));
+  const status = element('span', 'post-count');
   status.setAttribute('role', 'status');
+  header.append(status);
   const posts = element('div', 'review-feed');
-  const searchable = entries.map((review) => ({
-    review,
-    published: Date.parse(review.createdAt),
-    text: [review.restaurant, review.region, review.location, review.body].join(' ').normalize('NFKC').toLowerCase(),
-  }));
   const ordering = { key: 'published', ascending: false };
   const noPosts = emptyMessage ?? (packaged ? '该栏目还没有发布评价。' : all ? '还没有发布评价。' : '该地区还没有发布评价。');
 
   function updatePosts() {
-    const query = input.value.normalize('NFKC').trim().toLowerCase();
-    const terms = query ? query.split(/\s+/) : [];
-    const matches = searchable.filter(({ review, text }) => (
-      (!groupManagedOnly || review.groupManaged === true) && terms.every((term) => text.includes(term))
-    ));
-    if (all) {
-      const sign = ordering.ascending ? 1 : -1;
-      matches.sort((a, b) => {
-        const difference = ordering.key === 'rating' ? a.review.rating - b.review.rating : a.published - b.published;
-        return sign * difference || b.published - a.published;
-      });
-    }
-    status.textContent = `显示 ${matches.length} 条帖子`;
-    if (matches.length) posts.replaceChildren(...matches.map(({ review }) => reviewCard(review, { showDate: true })));
-    else notice(posts, terms.length || groupManagedOnly ? '未找到符合条件的帖子。' : noPosts);
+    const matches = matching(entries, input.value, groupManagedOnly, ordering.key, ordering.ascending);
+    status.textContent = `${matches.length} 篇`;
+    if (matches.length) posts.replaceChildren(...matches.map((review) => reviewCard(review, { showDate: true })));
+    else notice(posts, input.value.trim() || groupManagedOnly ? '未找到符合条件的帖子。' : noPosts);
   }
 
-  if (all) header.append(postSortControl(ordering, updatePosts));
-  else if (close) {
+  if (close) {
     const dismiss = element('button', 'post-feed-close', '返回所有帖子');
     dismiss.type = 'button';
     dismiss.addEventListener('click', close);
     header.append(dismiss);
   }
+  header.append(postSortControl(ordering, updatePosts, all));
   input.addEventListener('input', updatePosts);
-  checkbox.addEventListener('feizhu-group-filter', updatePosts);
-  checkbox.addEventListener('change', () => {
-    groupManagedOnly = checkbox.checked;
-    try { localStorage.setItem(manageFilterKey, groupManagedOnly ? 'yes' : 'no'); } catch {}
-    for (const option of document.querySelectorAll('.post-managed input')) {
-      option.checked = groupManagedOnly;
-      option.dispatchEvent(new Event('feizhu-group-filter'));
-    }
-  });
   container.replaceChildren(header, tools, status, posts);
   updatePosts();
 }
@@ -468,6 +453,10 @@ async function submissionPage() {
   const panel = element('div', 'submission-panel');
   panel.innerHTML = `
     <form class="submission-form">
+      <div class="wide draft-tools">
+        <span id="draft-status" role="status">草稿自动保存在本机，提交后可手动清空。</span>
+        <button id="clear-draft" type="button" hidden>清空草稿</button>
+      </div>
       <label>评价类型<select name="kind"></select></label>
       <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
       <label class="wide">店铺或食品名称<input name="restaurant" maxlength="100" required></label>
@@ -513,9 +502,45 @@ async function submissionPage() {
     panel.querySelector('#submission-location').textContent = dining ? '显示地点' : packaged ? '购买地点或渠道（选填）' : '配送范围或下单方式（选填）';
   }
 
+  const draftStatus = panel.querySelector('#draft-status');
+  const clearDraft = panel.querySelector('#clear-draft');
+  const initialMessage = draftStatus.textContent;
+  let draft;
+  try {
+    draft = submissionDraft(JSON.parse(localStorage.getItem(draftKey)));
+    if (draft) {
+      for (const name of ['kind', 'rating', 'restaurant', 'location', 'body']) inputs[name].value = draft[name];
+      draftStatus.textContent = '已恢复本机草稿，提交后可手动清空。';
+      clearDraft.hidden = false;
+    }
+  } catch { draftStatus.textContent = '无法读取本机草稿，请保留原稿。'; }
+
+  function saveDraft() {
+    copy.hidden = true;
+    if (!send.disabled) status.textContent = '';
+    const values = Object.fromEntries(new FormData(form));
+    for (const name of ['region', 'category']) {
+      values[name] = inputs[name].options.length ? inputs[name].value : draft?.[name];
+    }
+    draft = submissionDraft(values);
+    clearDraft.hidden = !draft;
+    try {
+      if (draft) localStorage.setItem(draftKey, JSON.stringify(draft));
+      else localStorage.removeItem(draftKey);
+      draftStatus.textContent = draft ? '草稿已保存到本机，提交后可手动清空。' : initialMessage;
+    } catch { draftStatus.textContent = '本机存储不可用，草稿未能同步，请保留原稿。'; }
+  }
   selectKind();
   inputs.kind.addEventListener('change', selectKind);
-  form.addEventListener('input', () => { copy.hidden = true; });
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
+  clearDraft.addEventListener('click', () => {
+    if (!window.confirm('清空本机投稿草稿？已提交到 GitHub 的内容不受影响。')) return;
+    form.reset();
+    selectKind();
+    saveDraft();
+    inputs.restaurant.focus();
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     try {
@@ -558,6 +583,13 @@ async function submissionPage() {
     const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson(reviewStoreURL(categoriesPath))]);
     inputs.region.replaceChildren(new Option('请选择地区', ''), ...[UNIVERSITY, ...regions].map((name) => new Option(name, name)));
     inputs.category.replaceChildren(new Option('请选择食品栏目', ''), ...categoryOptions(categories).map(({ id, name }) => new Option(name, id)));
+    if (draft) {
+      for (const name of ['region', 'category']) inputs[name].value = draft[name];
+      const active = inputs.kind.value === 'packaged' ? 'category' : 'region';
+      if (!inputs[active].disabled && draft[active] && !inputs[active].value) {
+        draftStatus.textContent = '已恢复草稿，请重新选择已变更的地区或栏目。';
+      }
+    }
     send.disabled = false;
     status.textContent = '';
   } catch { status.textContent = '读取地区或栏目失败，请刷新后重试。'; }
@@ -624,6 +656,10 @@ async function today() {
   section.append(panel);
   panel.innerHTML = `
     <form class="draw-form">
+      <div class="draw-scope" role="group" aria-label="用餐方式">
+        <button type="button" data-scope="dining" aria-pressed="true" disabled>按地区堂食</button>
+        <button type="button" data-scope="delivery" aria-pressed="false" disabled>大学城外卖</button>
+      </div>
       <div class="draw-fields">
         <label>地区<select name="region" disabled><option value="大学城">大学城</option></select></label>
         <label>随机方式<select name="mode">
@@ -632,43 +668,65 @@ async function today() {
           <option value="strong">按评分强加权（100%）</option>
         </select></label>
       </div>
+      <div class="draw-options"><label><input type="checkbox" name="examples">包含示例店</label></div>
+      <p class="draw-count" role="status">正在读取餐厅…</p>
       <button class="primary-button" type="submit" disabled><span class="dice" aria-hidden="true"></span><span>抽取</span></button>
     </form>
     <div class="draw-result" aria-live="polite" aria-atomic="true"></div>`;
   const form = panel.querySelector('form');
-  const { region, mode } = form.elements;
-  const button = form.querySelector('button');
+  const { region, mode, examples } = form.elements;
+  const scopes = form.querySelectorAll('[data-scope]');
+  const count = form.querySelector('.draw-count');
+  const button = form.querySelector('[type="submit"]');
   const buttonLabel = button.lastElementChild;
   const result = panel.querySelector('.draw-result');
+  let delivery = false;
+  let diningRegion = UNIVERSITY;
+  let pool = [];
   try {
     const { reviews, regions } = await getRegionCatalog();
     for (const area of regions) region.add(new Option(area, area));
     region.disabled = false;
-    const refresh = () => {
-      const available = getRestaurants(reviews, region.value).length;
+    for (const scope of scopes) scope.disabled = false;
+    function refresh() {
+      const options = { delivery, groupOnly: groupManagedOnly, includeExamples: examples.checked };
+      pool = getRestaurants(reviews, region.value, options);
       result.replaceChildren();
-      button.disabled = !available;
+      button.disabled = !pool.length;
       buttonLabel.textContent = '抽取';
-      if (!available) result.append(element('p', 'draw-empty', '该地区还没有可抽取的餐厅。'));
-    };
-    form.addEventListener('change', refresh);
+      count.textContent = drawHint(pool.length, options);
+    }
+    for (const scope of scopes) scope.addEventListener('click', () => {
+      const next = scope.dataset.scope === 'delivery';
+      if (next === delivery) return;
+      if (next) diningRegion = region.value;
+      delivery = next;
+      region.value = delivery ? UNIVERSITY : diningRegion;
+      region.disabled = delivery;
+      for (const option of scopes) option.setAttribute('aria-pressed', String(option === scope));
+      refresh();
+    });
+    form.querySelector('.draw-options').prepend(managedFilter(refresh));
+    for (const input of [region, mode, examples]) input.addEventListener('change', refresh);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const picked = drawRestaurant(getRestaurants(reviews, region.value), mode.value);
+      const picked = drawRestaurant(pool, mode.value);
       if (!picked) return;
       const card = element('div', 'result-card');
-      const meta = element('p', 'result-meta', picked.review.location);
+      const meta = element('p', 'result-meta', picked.review.location || '黎安大学城配送');
       if (picked.review.example) meta.append(element('span', 'sample', '示例评价'));
       if (picked.review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
       meta.append(element('span', 'delivery-tag', diningServiceLabels[diningService(picked.review)]));
-      card.append(meta, element('h2', '', picked.review.restaurant), ratingBox(picked.rating), reviewLink(picked.review, '查看评价', 'text-link'));
+      card.append(meta, element('h2', '', picked.review.restaurant));
+      if (picked.count > 1) card.append(element('small', '', `${picked.count} 篇评价的平均分`));
+      card.append(ratingBox(picked.rating), reviewLink(picked.review, '查看评价', 'text-link', delivery));
       result.replaceChildren(card);
       buttonLabel.textContent = '再抽一次';
       celebrate();
     });
     refresh();
   } catch {
-    result.append(element('p', 'draw-empty', '暂时无法读取餐厅，请刷新页面重试。'));
+    count.textContent = '暂时无法读取餐厅，请刷新页面重试。';
   }
 }
 

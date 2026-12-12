@@ -31,6 +31,7 @@
         <input class="search" type="text" value="{{query}}" bindinput="queryInput" placeholder="搜索店铺名称或评价内容" />
         <checkbox-group bindchange="changeFilter" class="leader-filter"><label><checkbox value="managed" checked="{{groupOnly}}" />仅推送群管理编写</label></checkbox-group>
       </view>
+      <template is="feed-order" data="{{count: items.length, sortOptions, sortBy, ascending}}" />
       <view wx:if="{{items.length}}" class="grid-feed {{view === 'delivery' ? 'delivery' : ''}}">
         <block wx:for="{{items}}" wx:key="id"><template is="review-card" data="{{review: item, cover: true, showDate: true}}" /></block>
       </view>
@@ -42,7 +43,10 @@
       <view class="panel group-panel">
         <view class="section-title">{{group.name}}</view>
         <text class="description">QQ 群号 {{group.number}}</text>
-        <image class="qr" src="/assets/group-qr.jpg" mode="widthFix" bindtap="showGroup" />
+        <view wx:if="{{group.crop}}" class="qr qr-crop" bindtap="showGroup">
+          <image src="/assets/group-full.jpg" mode="widthFix" style="width:{{100 * group.crop.width / group.crop.size}}%;left:{{-100 * group.crop.left / group.crop.size}}%;top:{{-100 * group.crop.top / group.crop.size}}%" />
+        </view>
+        <image wx:else class="qr" src="/assets/group-full.jpg" mode="widthFix" bindtap="showGroup" />
         <button class="quiet" bindtap="copyGroup">复制群号</button>
       </view>
     </block>
@@ -50,15 +54,31 @@
     <block wx:elif="{{view === 'today'}}">
       <view class="heading">今天吃什么</view>
       <view class="panel">
+        <view class="draw-scope">
+          <view class="{{!drawDelivery ? 'active' : ''}}" bindtap="chooseScope" data-scope="dining">按地区堂食</view>
+          <view class="{{drawDelivery ? 'active' : ''}}" bindtap="chooseScope" data-scope="delivery">大学城外卖</view>
+        </view>
         <view class="form-row">
-          <view class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{drawRegion}}" bindchange="changeDraw" data-key="drawRegion"><view class="field-box">{{regionNames[drawRegion]}}</view></picker></view>
+          <view class="form-field"><text>地区</text><picker disabled="{{drawDelivery}}" range="{{regionNames}}" value="{{drawRegion}}" bindchange="changeDraw" data-key="drawRegion"><view class="field-box">{{drawDelivery ? '大学城' : regionNames[drawRegion]}}</view></picker></view>
           <view class="form-field"><text>随机方式</text><picker range="{{modeNames}}" value="{{drawMode}}" bindchange="changeDraw" data-key="drawMode"><view class="field-box">{{modeNames[drawMode]}}</view></picker></view>
         </view>
+        <view class="draw-options">
+          <checkbox-group bindchange="changeFilter" class="leader-filter"><label><checkbox value="managed" checked="{{groupOnly}}" />仅推送群管理编写</label></checkbox-group>
+          <checkbox-group bindchange="changeDraw" data-key="includeExamples" class="leader-filter"><label><checkbox value="examples" checked="{{includeExamples}}" />包含示例店</label></checkbox-group>
+        </view>
+        <view class="draw-status description">{{drawStatus}}</view>
         <button class="primary" bindtap="draw" disabled="{{drawEmpty}}">{{result ? '再抽一次' : '抽取'}}</button>
         <view wx:if="{{result}}" class="result" bindtap="viewReview" data-id="{{result.id}}">
-          <text class="description">{{result.displayLocation}}</text><view class="restaurant">{{result.restaurant}}</view><text>{{result.score}} / 10</text><view class="text-link">查看评价</view>
+          <view class="meta">
+            <text wx:if="{{result.groupManaged}}" class="author">群管理编写</text>
+            <text class="tag">{{result.serviceLabel}}</text>
+            <text wx:if="{{result.example}}" class="example">示例评价</text>
+            <text>{{result.displayLocation}}</text>
+          </view>
+          <view class="restaurant">{{result.restaurant}}</view>
+          <view wx:if="{{result.count > 1}}" class="description">{{result.count}} 篇评价的平均分</view>
+          <view>{{result.score}} / 10</view><view class="text-link">查看评价</view>
         </view>
-        <view wx:elif="{{drawEmpty}}" class="notice">该地区还没有可抽取的餐厅。</view>
       </view>
       <view wx:if="{{confetti.length}}" class="ribbons"><view wx:for="{{confetti}}" wx:key="id" style="left:{{item.x}}%;background:{{item.color}};animation-delay:{{item.delay}}ms" /></view>
     </block>
@@ -66,17 +86,21 @@
     <block wx:elif="{{view === 'submit'}}">
       <view class="heading submit-heading">在线投稿</view>
       <view class="submission panel">
-        <view class="notice">填写评价后，在浏览器用 GitHub 账号确认投稿。通过审核后会显示在网站。</view>
+        <view class="notice">用浏览器登录 GitHub 确认投稿。原稿在 GitHub 公开，审核通过后会显示在网站。</view>
+        <view class="draft-tools description">
+          <text>{{draftNotice}}</text>
+          <view wx:if="{{hasDraft}}" class="pill" bindtap="clearDraft">清空草稿</view>
+        </view>
         <form bindsubmit="submitReview">
           <view class="form-row">
             <view class="form-field"><text>评价类型</text><picker range="{{kinds}}" value="{{kindIndex}}" bindchange="changeKind"><view class="field-box">{{kinds[kindIndex]}}</view></picker></view>
-            <view class="form-field"><text>评分（0–10）</text><input class="field-box" name="rating" type="digit" /></view>
+            <view class="form-field"><text>评分（0–10）</text><input class="field-box" name="rating" type="digit" value="{{draftText.rating}}" data-key="rating" bindinput="editText" /></view>
           </view>
-          <view class="form-field"><text>店铺或食品名称</text><input name="restaurant" maxlength="100" class="field-box" /></view>
-          <view wx:if="{{kind === 'dining' || kind === 'both'}}" class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{submissionRegion}}" bindchange="changeSubmission" data-key="submissionRegion"><view class="field-box">{{regionNames[submissionRegion]}}</view></picker></view>
-          <view wx:elif="{{kind === 'packaged'}}" class="form-field"><text>食品栏目</text><picker range="{{foodSections}}" range-key="name" value="{{submissionCategory}}" bindchange="changeSubmission" data-key="submissionCategory"><view class="field-box">{{foodSections[submissionCategory].name}}</view></picker></view>
-          <view class="form-field"><text>{{kind === 'delivery' ? '配送范围或下单方式（选填）' : kind === 'packaged' ? '购买地点或渠道（选填）' : '显示地点'}}</text><input name="location" maxlength="80" class="field-box" /></view>
-          <view class="form-field"><text>评价正文</text><textarea name="body" maxlength="6000" class="field-box" placeholder="请避免填写手机号等个人信息。" /></view>
+          <view class="form-field"><text>店铺或食品名称</text><input name="restaurant" maxlength="100" class="field-box" value="{{draftText.restaurant}}" data-key="restaurant" bindinput="editText" /></view>
+          <view wx:if="{{kind === 'dining' || kind === 'both'}}" class="form-field"><text>地区</text><picker range="{{regionNames}}" value="{{submissionRegion >= 0 ? submissionRegion : 0}}" bindchange="changeSubmission" data-key="submissionRegion"><view class="field-box">{{regionNames[submissionRegion] || '请选择地区'}}</view></picker></view>
+          <view wx:elif="{{kind === 'packaged'}}" class="form-field"><text>食品栏目</text><picker range="{{foodSections}}" range-key="name" value="{{submissionCategory >= 0 ? submissionCategory : 0}}" bindchange="changeSubmission" data-key="submissionCategory"><view class="field-box">{{submissionCategory >= 0 ? foodSections[submissionCategory].name : '请选择栏目'}}</view></picker></view>
+          <view class="form-field"><text>{{kind === 'delivery' ? '配送范围或下单方式（选填）' : kind === 'packaged' ? '购买地点或渠道（选填）' : '显示地点'}}</text><input name="location" maxlength="80" class="field-box" value="{{draftText.location}}" data-key="location" bindinput="editText" /></view>
+          <view class="form-field"><text>评价正文</text><textarea name="body" maxlength="6000" class="field-box" value="{{draftText.body}}" data-key="body" bindinput="editText" placeholder="请避免填写手机号等个人信息。" /></view>
           <view wx:if="{{submissionError}}" class="notice">{{submissionError}}</view>
           <button form-type="submit" class="primary">生成投稿链接</button>
         </form>
