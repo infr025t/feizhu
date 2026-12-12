@@ -4,7 +4,7 @@
   <view class="main">
     <view class="heading">其他地区</view>
     <view wx:if="{{mode === 'map'}}" class="panel atlas-panel">
-      <view wx:if="{{leaf}}" class="pill count">已收录 {{leaf.stores}} 家店铺</view>
+      <view class="pill count">{{mapCount}}</view>
       <view class="atlas-toolbar">
         <button wx:if="{{trail.length > 1}}" class="quiet map-back" bindtap="back">返回上一级</button>
         <view class="breadcrumb" bindtap="resetMap"><text wx:for="{{trail}}" wx:key="*this">{{index ? ' / ' : ''}}{{item}}</text></view>
@@ -15,7 +15,7 @@
       </view>
       <picker wx:if="{{choices.length}}" range="{{choices}}" bindchange="pick"><view class="field-box choose">选择地图地区 ▾</view></picker>
       <view wx:if="{{unplaced.length && trail.length === 1}}" class="places">
-        <text class="description">未定位地区</text><text wx:for="{{unplaced}}" wx:key="id" class="pill" data-id="{{item.id}}" bindtap="openPlace">{{item.name}}</text>
+        <text class="description">未定位地区</text><text wx:for="{{unplaced}}" wx:key="id" class="pill" data-id="{{item.id}}" bindtap="openPlace">{{item.name}} · {{item.stores}} 家</text>
       </view>
     </view>
     <view wx:else class="geography">

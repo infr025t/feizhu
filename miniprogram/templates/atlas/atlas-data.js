@@ -1,9 +1,12 @@
 import world from './world.js';
 import packedCountries from './countries.js';
 import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, placeKey, regionName } from '../shared/geography.js';
-import { dining, distinctStores, regions } from '../shared/model.js';
+import { dining, regions } from '../shared/model.js';
+import { createStoreCounter } from '../shared/atlas-core.js';
 
 export { world };
+const storeCount = createStoreCounter(dining, regions, world);
+const counted = (item) => ({ ...item, stores: storeCount(item) });
 const countries = Object.fromEntries(Object.entries(packedCountries).map(([code, { cities, divisions }]) => [code, {
   cities: cities.map(([id, name, division, center]) => ({ id, name, division, center })),
   divisions: divisions.map(([id, name, center, shape]) => ({ id, name, center, shape })),
@@ -25,9 +28,7 @@ export function postsAt(leaf) {
 }
 
 function city(country, item) {
-  const leaf = { ...item, type: 'city', country, city: item.id };
-  if (item.id !== LINGSHUI) leaf.stores = distinctStores(postsAt(leaf));
-  return leaf;
+  return counted({ ...item, type: 'city', country, city: item.id });
 }
 
 function cities(country) {
@@ -38,23 +39,27 @@ function cities(country) {
 }
 
 function viewport(shape, center) {
-  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
   const [longitude, latitude] = center;
+  let west = longitude - .18, east = longitude + .18, south = latitude - .14, north = latitude + .14;
   for (const polygon of shape ?? []) for (const [raw, y] of polygon[0] ?? []) {
     const x = longitude + (((raw - longitude + 540) % 360) - 180);
     west = Math.min(west, x); east = Math.max(east, x);
     south = Math.min(south, y); north = Math.max(north, y);
   }
-  return Number.isFinite(west) ? [west, south, east, north] : [longitude - .55, latitude - .4, longitude + .55, latitude + .4];
+  return [west, south, east, north];
 }
 
-const continents = new Map(CONTINENTS.map((item) => [item.id, { ...item, type: 'continent' }]));
-const nations = new Map(world.map((item) => [item.id, { ...item, type: 'country' }]));
+const continents = new Map(CONTINENTS.map((item) => [item.id, counted({ ...item, type: 'continent' })]));
+const nations = new Map(world.map((item) => [item.id, counted({ ...item, type: 'country' })]));
 const china = nations.get('CHN');
 const worldBounds = [china.center[0] - 180, -72, china.center[0] + 180, 86];
 const base = world.map((item) => ({ ...item, color: '#c9d4c4' }));
 
 export function locate(trail) {
+  return { ...sceneFor(trail), stores: storeCount(trail[trail.length - 1]) };
+}
+
+function sceneFor(trail) {
   const current = trail[trail.length - 1];
   if (!current) return {
     options: [...continents.values()], bounds: worldBounds, markers: [...continents.values()],
@@ -67,25 +72,34 @@ export function locate(trail) {
       shapes: base.map((item) => ({ ...item, target: ids.get(item.id), color: ids.has(item.id) ? '#a9bd95' : item.color })) };
   }
   const country = trail[1]?.id;
+  const province = trail.find((item) => item.type === 'division');
+  const divisions = countries[country]?.divisions ?? [];
+  const backdrop = divisions.some((item) => item.shape.length) ? base.filter((item) => item.id !== country) : base;
+  const local = province ? [...backdrop, ...divisions.map((item) => ({ ...item, highlighted: item.id === province.id,
+    color: item.id === province.id ? '#a9bd95' : '#c9d4c4' }))] : base;
   if (current.type === 'country') {
-    const divisions = (countries[country]?.divisions ?? []).map((item) => ({ ...item, type: 'division', disabled: country === 'CHN' && !locations.some((place) => place.country === country && place.division === item.id) }));
-    const direct = sorted(cities(country).filter(({ division }) => !division)).map((item) => city(country, item));
-    return { options: [...sorted(divisions), ...direct], bounds: viewport(current.shape, current.center), markers: direct,
-      shapes: [...base, ...divisions.map((item) => ({ ...item, color: item.disabled ? '#c9c9c0' : '#a9bd95', target: item.disabled ? null : item }))] };
+    const options = divisions
+      .filter((item) => country !== 'CHN' || domesticGroup(item.name))
+      .map((item) => counted({ ...item, type: 'division', country, disabled: country === 'CHN' && !locations.some((place) => place.country === country && place.division === item.id) }));
+    const direct = country === 'CHN' ? [] : sorted(cities(country).filter(({ division }) => !division)).map((item) => city(country, item));
+    return { options: [...sorted(options), ...direct], bounds: viewport(current.shape, current.center), markers: [...options.filter((item) => item.stores), ...direct],
+      shapes: [...backdrop, ...options.map((item) => ({ ...item, color: item.disabled ? '#c9c9c0' : '#a9bd95', target: item.disabled ? null : item }))] };
   }
   if (current.type === 'division') {
     const options = sorted(cities(country).filter(({ division }) => division === current.id)).map((item) => city(country, item));
-    return { options, bounds: viewport(current.shape, current.center), markers: options, shapes: base };
+    return { options, bounds: viewport(current.shape, current.center), markers: options, shapes: local };
   }
   if (current.type === 'city' && current.id === LINGSHUI) {
     const options = ZONES.map((item) => {
       const leaf = { ...item, type: 'zone', country, city: LINGSHUI, zone: item.id };
-      return { ...leaf, stores: distinctStores(postsAt(leaf)) };
+      return counted(leaf);
     });
-    return { options, bounds: viewport(null, current.center), markers: options, shapes: base };
+    return { options, bounds: viewport(null, current.center), markers: options, shapes: local };
   }
-  const leaf = { ...current, stores: distinctStores(postsAt(current)) };
-  return { options: [], bounds: viewport(null, current.center), markers: [leaf], shapes: base, leaf };
+  const leaf = counted(current);
+  const [x, y] = current.center;
+  const bounds = current.type === 'zone' ? [x - .07, y - .055, x + .07, y + .055] : viewport(null, current.center);
+  return { options: [], bounds, markers: [leaf], shapes: local, leaf };
 }
 
 function makeLocations() {
@@ -115,6 +129,6 @@ export function geographicGroups() {
   }
   const known = new Set(regions.map(regionName));
   const unplaced = [...new Set([...regions.filter(({ place }) => !place).map(regionName), ...dining.map(({ region }) => region).filter((name) => !known.has(name))])].filter(Boolean)
-    .map((name) => ({ id: name, name, legacy: true }));
+    .map((name) => counted({ id: name, name, legacy: true }));
   return { domestic, foreign: [...outside].map(([name, places]) => ({ id: name, name, places })), unplaced, places };
 }

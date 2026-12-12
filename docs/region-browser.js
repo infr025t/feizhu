@@ -1,5 +1,5 @@
-import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, placeKey, regionName, selectPosts } from './geography.js?v=20261210-7';
-import { restaurantKey } from './draw.js?v=20261212-2';
+import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, mapJson, regionName, selectPosts } from './geography.js?v=20261210-7';
+import { cameraFor, createStoreCounter, drawMarkers, longitudeNear, markerAt, unwrappedPolygons, zoomDuration, zoomFrame } from './atlas-core.js?v=20261212-3';
 
 const levels = { continent: '选择洲', country: '选择国家或地区', division: '选择省级行政区或直达城市', city: '选择城市', zone: '选择陵水分区' };
 const nightContinents = { AS: '#506a48', AF: '#796047', EU: '#655772', SA: '#75623e', NA: '#476448', OC: '#805d52' };
@@ -40,10 +40,6 @@ function embeddedCities(data, regions, country) {
   return [...cities.values()];
 }
 
-function longitudeNear(longitude, middle) {
-  return longitude - 360 * Math.round((longitude - middle) / 360);
-}
-
 function mapBounds(shape, center) {
   const [longitude, latitude] = center;
   let left = longitude - .18;
@@ -65,46 +61,21 @@ function mapBounds(shape, center) {
 function createMapRenderer(canvas, choose) {
   const context = canvas.getContext('2d');
   const continents = new Map(CONTINENTS.map((continent) => [continent.id, continent]));
-  const shapeCache = new WeakMap();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let hitAreas = [];
+  let points = [];
+  let previousMarkers = [];
+  let progress = 1;
   let camera;
   let scene;
   let animationFrame;
   let strip;
 
-  function unwrappedPolygons(shape) {
-    if (shapeCache.has(shape)) return shapeCache.get(shape);
-    const polygons = shape.map((polygon) => {
-      const origin = polygon[0][0][0];
-      const rings = polygon.map((ring) => {
-        let previous = origin;
-        return ring.map(([longitude, latitude]) => {
-          previous = longitudeNear(longitude, previous);
-          return [previous, latitude];
-        });
-      });
-      let left = Infinity;
-      let right = -Infinity;
-      let bottom = Infinity;
-      let top = -Infinity;
-      for (const [x, y] of rings[0]) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        bottom = Math.min(bottom, y);
-        top = Math.max(top, y);
-      }
-      return { rings, left, right, bottom, top };
-    });
-    shapeCache.set(shape, polygons);
-    return polygons;
-  }
-
   function paint() {
     if (!context || !camera || !scene) return;
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
-    const { world, shapes, markers, selected, active } = scene;
+    const { world, shapes, markers, selected, active, detailedCountry } = scene;
     const scale = Math.min(devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * scale);
     const pixelHeight = Math.round(height * scale);
@@ -168,46 +139,25 @@ function createMapRenderer(canvas, choose) {
     }
 
     for (const country of world) {
+      if (country.id === detailedCountry) continue;
       const continent = continents.get(country.continent);
       const isWorld = !selected;
       const isActive = active.get(country.id) === 'country' || country.id === selected?.id;
-      const target = isWorld && continent ? { ...continent, type: 'continent' } : active.has(country.id) ? { ...country, type: 'country' } : null;
+      const target = isWorld && continent ? { ...continent, type: 'continent' } : active.get(country.id) === 'country' ? { ...country, type: 'country' } : null;
       const continentColor = dark ? nightContinents[country.continent] : continent?.color;
       const color = isWorld ? continentColor ?? colors.land : isActive ? colors.active : colors.inactive;
       paintShape(country.shape, color, target);
     }
     for (const shape of shapes.filter((item) => item.type === 'division')) {
-      if (shape.disabled) paintShape(shape.shape, colors.unavailable, null);
+      if (shape.background) paintShape(shape.shape, shape.highlighted ? colors.division : colors.inactive, null);
+      else if (shape.disabled) paintShape(shape.shape, colors.unavailable, null);
       else paintShape(shape.shape, colors.division, shape);
     }
 
-    for (const mark of markers) {
-      const x = xFor(longitudeNear(mark.center[0], longitude));
-      const y = yFor(mark.center[1]);
-      if (x < 6 || x > canvas.width - 6 || y < 6 || y > canvas.height - 6) continue;
-      const path = new Path2D();
-      path.arc(x, y, (mark.label ? 10 : 6) * scale, 0, Math.PI * 2);
-      if (mark.clickable !== false) hitAreas.push({ path, target: mark });
-      context.beginPath();
-      context.arc(x, y, (mark.label ? 4.6 : 2.6) * scale, 0, Math.PI * 2);
-      context.fillStyle = mark.label ? colors.marker : colors.dot;
-      context.fill();
-      if (!mark.label) continue;
-      context.font = `600 ${Math.round(13 * scale)}px system-ui, sans-serif`;
-      context.textAlign = x > canvas.width * .8 ? 'right' : 'left';
-      const offset = (context.textAlign === 'right' ? -9 : 9) * scale;
-      context.lineWidth = 3 * scale;
-      context.strokeStyle = colors.halo;
-      context.strokeText(mark.name, x + offset, y + 4 * scale);
-      context.fillStyle = colors.text;
-      context.fillText(mark.name, x + offset, y + 4 * scale);
-      if (mark.stores !== undefined) {
-        context.font = `750 ${Math.round(12 * scale)}px system-ui, sans-serif`;
-        const total = `${mark.stores} 家店铺`;
-        context.strokeText(total, x + offset, y - 13 * scale);
-        context.fillText(total, x + offset, y - 13 * scale);
-      }
-    }
+    context.scale(scale, scale);
+    const project = ([lon, lat]) => ({ x: xFor(longitudeNear(lon, longitude)) / scale, y: yFor(lat) / scale });
+    drawMarkers(context, previousMarkers, width, height, project, colors, 1 - progress * 3);
+    points = drawMarkers(context, markers, width, height, project, colors, Math.max(0, (progress - .45) / .55));
     context.restore();
   }
 
@@ -216,6 +166,8 @@ function createMapRenderer(canvas, choose) {
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) * canvas.width / rect.width;
     const y = (event.clientY - rect.top) * canvas.height / rect.height;
+    const marker = markerAt(points, event.clientX - rect.left, event.clientY - rect.top);
+    if (marker) return choose(marker);
     if (x < strip[0] || x > strip[1]) return;
     const match = hitAreas.findLast(({ path }) => context.isPointInPath(path, x, y, 'evenodd'));
     if (match) choose(match.target);
@@ -223,21 +175,16 @@ function createMapRenderer(canvas, choose) {
 
   function show(world, shapes, markers, bounds, selected, complete) {
     if (!context) return;
-    scene = { world, shapes, markers, selected, active: new Map(shapes.map(({ id, type }) => [id, type])) };
+    previousMarkers = progress > .5 ? scene?.markers ?? [] : [];
+    const detailedCountry = shapes.find((item) => item.type === 'division' && item.shape?.length)?.country;
+    scene = { world, shapes, markers, selected, detailedCountry, active: new Map(shapes.map(({ id, type }) => [id, type])) };
     canvas.onclick = clickMap;
     cancelAnimationFrame(animationFrame);
     animationFrame = undefined;
-    const [left, bottom, right, top] = bounds;
-    const longitude = (left + right) / 2;
-    const end = {
-      longitude: camera ? longitudeNear(longitude, camera.longitude) : longitude,
-      latitude: (bottom + top) / 2,
-      horizontal: right - left,
-      vertical: top - bottom,
-      stretch: selected ? 0 : 1,
-    };
+    const end = cameraFor(bounds, camera, selected ? 0 : 1);
     if (!camera || reducedMotion.matches || Object.keys(end).every((key) => Math.abs(end[key] - camera[key]) < 1e-6)) {
       camera = end;
+      progress = 1;
       canvas.classList.remove('is-zooming');
       paint();
       complete?.();
@@ -246,20 +193,14 @@ function createMapRenderer(canvas, choose) {
 
     const start = camera;
     const started = performance.now();
-    const duration = 480;
+    const duration = zoomDuration(start, end);
+    progress = 0;
     canvas.classList.add('is-zooming');
 
     function zoom(now) {
-      const progress = Math.min(1, (now - started) / duration);
-      const fraction = progress * progress * (3 - 2 * progress);
-      if (progress < 1 && !reducedMotion.matches) {
-        camera = {
-          longitude: start.longitude + fraction * (end.longitude - start.longitude),
-          latitude: start.latitude + fraction * (end.latitude - start.latitude),
-          horizontal: start.horizontal * (end.horizontal / start.horizontal) ** fraction,
-          vertical: start.vertical * (end.vertical / start.vertical) ** fraction,
-          stretch: start.stretch + fraction * (end.stretch - start.stretch),
-        };
+      progress = reducedMotion.matches ? 1 : Math.min(1, Math.max(0, (now - started) / duration));
+      if (progress < 1) {
+        camera = zoomFrame(start, end, progress);
         paint();
         animationFrame = requestAnimationFrame(zoom);
       } else {
@@ -289,19 +230,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     }
   }
   const unplaced = sorted(regions.filter(({ place }) => !place));
-  const mapped = new Map(regions.filter(({ place }) => place).map(({ name, place }) => [name, placeKey(place)]));
-  const storesByPlace = new Map();
-  for (const { region, restaurant } of reviews) {
-    const key = mapped.get(region);
-    if (!key) continue;
-    if (!storesByPlace.has(key)) storesByPlace.set(key, new Set());
-    storesByPlace.get(key).add(restaurantKey(restaurant));
-  }
-  function storeCount(item) {
-    if (item?.type === 'zone' || (item?.type === 'city' && item.city !== LINGSHUI)) {
-      return storesByPlace.get(placeKey(item))?.size ?? 0;
-    }
-  }
+  let storeCount;
   const provincesWithRegions = new Set(regions.filter(({ place }) => place?.country === 'CHN').map(({ place }) => place.division));
   const dock = element('div', 'mode-dock');
   const drawer = element('dialog', 'mode-drawer');
@@ -483,7 +412,10 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       const more = element('details', 'region-group unplaced');
       const summary = element('summary', '', '未定位地区');
       const group = element('div', 'region-places');
-      for (const region of unplaced) group.append(button(region.name, 'place-button', () => showPosts({ id: region.name, name: region.name, legacy: true }, true)));
+      for (const region of unplaced) {
+        const item = { id: region.name, name: region.name, legacy: true };
+        group.append(button(`${region.name} · ${storeCount(item)} 家`, 'place-button', () => showPosts(item, true)));
+      }
       more.append(summary, group);
       host.append(more);
     }
@@ -519,9 +451,8 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     feed.replaceChildren();
     const [continent, country] = trail;
     const current = trail.at(-1);
-    const currentCount = storeCount(current);
-    mapCount.hidden = currentCount === undefined;
-    mapCount.textContent = currentCount === undefined ? '' : `已收录 ${currentCount} 家店铺`;
+    mapCount.hidden = false;
+    mapCount.textContent = `${current?.name ?? '全球'} · 已评价 ${storeCount(current)} 家餐厅`;
     let choices = [];
     let shapes = [];
     let markers = [];
@@ -534,7 +465,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       bounds = [longitude - 180, latitude - latitudeRadius, longitude + 180, latitude + latitudeRadius];
       choices = CONTINENTS.map((item) => ({ ...item, type: 'continent' }));
       markers = choices.map((item) => ({ ...item, label: true }));
-      markers.push({ center: [longitude, latitude], name: '中国', label: true, clickable: false });
+      markers.push({ type: 'country', id: 'CHN', center: [longitude, latitude], name: '中国', label: true, clickable: false });
       showUnplaced(controls);
     } else if (!country) {
       bounds = continent.bounds;
@@ -553,14 +484,22 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
       if (update !== renderId || mode !== 'map') return;
       const cities = embeddedCities(data, regions, country.id);
       bounds = mapBounds(current.shape ?? [], current.center);
+      if (current.type === 'zone') {
+        const [x, y] = current.center;
+        bounds = [x - .07, y - .055, x + .07, y + .055];
+      }
       const mapCity = (city) => ({ ...city, type: 'city', country: country.id, city: city.id });
+      const province = trail.find((item) => item.type === 'division');
+      if (province) {
+        shapes = data.divisions.map((item) => ({ ...item, type: 'division', country: country.id, background: true, highlighted: item.id === province.id }));
+      }
       if (current.type === 'country') {
         const isChina = country.id === 'CHN';
         const divisions = isChina ? data.divisions.filter(({ name }) => domesticGroup(name)) : data.divisions;
-        shapes = sorted(divisions).map((item) => ({ ...item, type: 'division', disabled: isChina && !provincesWithRegions.has(item.id) }));
+        shapes = sorted(divisions).map((item) => ({ ...item, type: 'division', country: country.id, disabled: isChina && !provincesWithRegions.has(item.id) }));
         const directCities = isChina ? [] : sorted(cities.filter(({ division }) => !division)).map(mapCity);
         choices = [...shapes, ...directCities];
-        markers = choices.filter((item) => item.type === 'city');
+        markers = choices.filter((item) => item.type === 'city' || storeCount(item) > 0);
       } else if (current.type === 'division') {
         choices = sorted(cities.filter(({ division }) => division === current.id)).map(mapCity);
         markers = choices;
@@ -572,12 +511,14 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
         showPosts(current);
         focusFeed = focusPosts;
       }
-      const active = new Set(regions.filter(({ place }) => place?.country === country.id).map(({ place }) => place.city));
-      markers = markers.map((item) => ({ ...item, stores: storeCount(item), label: item.label || active.has(item.city) || markers.length <= 3 }));
     }
 
+    markers = markers.map((item) => ({ ...item, stores: storeCount(item) }));
     atlas.show(world, shapes, markers, bounds, current, focusFeed ? () => {
-      if (update === renderId && mode === 'map') feed.querySelector('h2')?.focus();
+      if (update !== renderId || mode !== 'map') return;
+      const heading = feed.querySelector('h2');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
     } : undefined);
     if (!choices.length) {
       if (current?.type === 'country' || current?.type === 'division') controls.append(element('p', 'notice atlas-empty', '暂无城市地图数据。'));
@@ -590,7 +531,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
     select.add(new Option('请选择', ''));
     for (const [index, item] of choices.entries()) {
       const total = storeCount(item);
-      const option = new Option(total === undefined ? item.name : `${item.name} · ${total} 家店铺`, String(index));
+      const option = new Option(`${item.name} · ${total} 家餐厅`, String(index));
       option.disabled = item.disabled === true;
       select.add(option);
     }
@@ -708,6 +649,7 @@ export async function mountRegionBrowser(section, { reviews, registered, renderP
   showMode();
   try {
     world = await mapJson('world');
+    storeCount = createStoreCounter(reviews, regions, world);
     showMode();
   } catch {
     mapView.replaceChildren(element('p', 'notice', '暂时无法读取世界地图，请刷新页面重试。'));

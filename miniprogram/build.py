@@ -145,16 +145,19 @@ def thin(shape, step):
     return [[ring[::min(step, max(1, len(ring) // 4))] for ring in polygon] for polygon in shape]
 
 
-def maps(stage):
+def maps(stage, regions):
     target = stage / 'atlas'
     shutil.copytree(ROOT / 'templates/atlas', target)
     world = read(WEB / 'map/world.json')
     countries = {path.stem: read(path) for path in sorted((WEB / 'map').glob('*.json')) if path.stem != 'world'}
+    detailed = {(place['country'], place['division']) for region in regions if isinstance(region, dict)
+                and (place := region.get('place')) and place.get('division')}
     for step in [1, 2, 3, 4, 6, 10, 16, 24]:
         compact = {
             key: {
                 'cities': [[item['id'], item['name'], item['division'], item['center']] for item in country['cities']],
-                'divisions': [[item['id'], item['name'], item['center'], thin(item.get('shape') or [], step)]
+                'divisions': [[item['id'], item['name'], item['center'], thin(item.get('shape') or [],
+                              max(1, step // 8) if (key, item['id']) in detailed else step)]
                               for item in country['divisions']],
             }
             for key, country in countries.items()
@@ -176,10 +179,11 @@ def build(stage, data):
     shutil.copyfile(qr, assets / 'group-full.jpg')
     reviews = read(data / 'reviews.json')
     packages = photos_and_details(stage, reviews, data / 'assets/reviews')
-    packages.append(maps(stage))
-    module(stage / 'shared/data.js', {'reviews': reviews, 'regions': read(data / 'regions.json'),
+    regions = read(data / 'regions.json')
+    packages.append(maps(stage, regions))
+    module(stage / 'shared/data.js', {'reviews': reviews, 'regions': regions,
                                      'categories': read(data / 'packaged.json'), 'group': group})
-    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions']:
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions', 'atlas-core']:
         content = (WEB / f'{name}.js').read_text(encoding='utf-8')
         content = re.sub(r"(from ['\"]\./[^?'\"]+)\?v=[^'\"]+", r'\1', content)
         (stage / 'shared' / f'{name}.js').write_text(content, encoding='utf-8')

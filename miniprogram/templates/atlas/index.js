@@ -11,7 +11,7 @@ Page({
     view: 'regions', navigation, dark: false, mode: 'map', menu: false,
     domestic: groups.domestic.map(({ id, name, provinces }) => ({ id, name, provinces: provinces.map(({ id, name, locations }) => ({ id, name, locations })) })),
     foreign: groups.foreign, unplaced: groups.unplaced,
-    trail: [], choices: [], leaf: null, query: '', groupOnly: false, sortBy: 0, ascending: false, items: [],
+    trail: [], choices: [], leaf: null, mapCount: '', query: '', groupOnly: false, sortBy: 0, ascending: false, items: [],
     sortOptions,
   },
 
@@ -57,7 +57,8 @@ Page({
     this.scene = locate(this.trail);
     const { leaf, options } = this.scene;
     this.setData({ trail: ['世界地图', ...this.trail.map(({ name }) => name)], leaf: leaf ? { name: leaf.name, stores: leaf.stores } : null,
-      choices: options.map(({ name, stores, disabled }) => `${name}${disabled ? '（暂无收录）' : stores !== undefined ? ` · ${stores} 家店铺` : ''}`),
+      mapCount: `${this.trail[this.trail.length - 1]?.name ?? '全球'} · 已评价 ${this.scene.stores} 家餐厅`,
+      choices: options.map(({ name, stores, disabled }) => `${name} · ${stores} 家餐厅${disabled ? '（暂无收录）' : ''}`),
       query: '' });
     this.selected = leaf;
     this.map?.show(this.scene, this.data.dark);
