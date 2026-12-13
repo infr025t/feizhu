@@ -1,4 +1,4 @@
-import { cameraFor, drawMarkers, longitudeNear, markerAt, unwrappedPolygons, zoomDuration, zoomFrame } from '../shared/atlas-core.js';
+import { cameraFor, drawMarkers, longitudeNear, markerAt, unwrappedPolygons, zoomDuration, zoomFrame } from './atlas-core.js';
 
 function includes(point, ring) {
   let inside = false;

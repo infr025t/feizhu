@@ -2,7 +2,7 @@ import world from './world.js';
 import packedCountries from './countries.js';
 import { CONTINENTS, DOMESTIC_GROUPS, LINGSHUI, ZONES, customCity, domesticGroup, placeKey, regionName } from '../shared/geography.js';
 import { dining, regions } from '../shared/model.js';
-import { createStoreCounter } from '../shared/atlas-core.js';
+import { createStoreCounter } from './atlas-core.js';
 
 export { world };
 const storeCount = createStoreCounter(dining, regions, world);

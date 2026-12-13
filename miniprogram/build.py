@@ -69,6 +69,13 @@ def review_paths(review):
 
 def detail_photo_sources(stage, photos, galleries):
     sources = {name: photos / name for gallery in galleries for name in gallery}
+    # DevTools omitted local WebP files from the uploaded details packages.
+    # Convert only the staged copies and budget the actual packaged bytes.
+    for name, source in sources.items():
+        if source.suffix == '.webp':
+            jpeg = stage.parent / 'detail-jpegs' / f'{source.stem}-webp.jpg'
+            make_jpeg(source, jpeg, (960, 960), quality=86)
+            sources[name] = jpeg
     sizes = {name: path.stat().st_size for name, path in sources.items()}
     limits = {}
     for gallery in galleries:
@@ -81,7 +88,7 @@ def detail_photo_sources(stage, photos, galleries):
             continue
         compact = stage.parent / 'compact-photos' / f'{sources[name].stem}-mini.jpg'
         for edge in (960, 720, 540, 380, 240, 150):
-            make_jpeg(sources[name], compact, (edge, edge))
+            make_jpeg(photos / name, compact, (edge, edge))
             if compact.stat().st_size <= budget:
                 sources[name] = compact
                 break
@@ -145,9 +152,18 @@ def thin(shape, step):
     return [[ring[::min(step, max(1, len(ring) // 4))] for ring in polygon] for polygon in shape]
 
 
+def browser_module(name, target, imports='./'):
+    content = (WEB / name).read_text(encoding='utf-8')
+    content = re.sub(r"""(from ['"])\./([^?'"]+)(?:\?v=[^'"]+)?(['"])""",
+                     lambda m: m[1] + imports + m[2] + m[3], content)
+    (target / name).write_text(content, encoding='utf-8')
+
+
 def maps(stage, regions):
     target = stage / 'atlas'
     shutil.copytree(ROOT / 'templates/atlas', target)
+    # Only the atlas uses the camera, marker layout and geographic totals.
+    browser_module('atlas-core.js', target, '../shared/')
     world = read(WEB / 'map/world.json')
     countries = {path.stem: read(path) for path in sorted((WEB / 'map').glob('*.json')) if path.stem != 'world'}
     detailed = {(place['country'], place['division']) for region in regions if isinstance(region, dict)
@@ -183,10 +199,8 @@ def build(stage, data):
     packages.append(maps(stage, regions))
     module(stage / 'shared/data.js', {'reviews': reviews, 'regions': regions,
                                      'categories': read(data / 'packaged.json'), 'group': group})
-    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions', 'atlas-core']:
-        content = (WEB / f'{name}.js').read_text(encoding='utf-8')
-        content = re.sub(r"(from ['\"]\./[^?'\"]+)\?v=[^'\"]+", r'\1', content)
-        (stage / 'shared' / f'{name}.js').write_text(content, encoding='utf-8')
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions']:
+        browser_module(f'{name}.js', stage / 'shared')
     config = read(stage / 'app.json')
     config['subpackages'] = packages
     write(stage / 'app.json', config)
@@ -215,4 +229,5 @@ if __name__ == '__main__':
             if DIST.resolve() != ROOT / 'dist' or not (DIST / '.feizhu-build').is_file():
                 raise ValueError(f'拒绝覆盖非本构建脚本输出的目录 {DIST}')
             shutil.rmtree(DIST)
-        shutil.copytree(staged, DIST)
+        # DevTools watches app.json. Expose the new manifest and pages together.
+        staged.rename(DIST)

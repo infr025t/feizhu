@@ -1,9 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { reviewImagePaths } from '../docs/review-photos.js';
 
 const home = new URL('../miniprogram/dist/pages/home/index.js', import.meta.url);
 const skip = existsSync(home) ? false : '请先构建微信小程序';
+
+test('小程序每篇评价的全部详情图均为所属分包内的真实 JPEG', { skip }, async () => {
+  const dist = new URL('../../', home);
+  const { default: snapshot } = await import(new URL('shared/data.js', dist));
+  const { subpackages } = JSON.parse(readFileSync(new URL('app.json', dist), 'utf8'));
+  for (const review of snapshot.reviews) {
+    const originals = reviewImagePaths(review);
+    assert.equal(review.photos.length, originals.length);
+    const root = review.detailRoute.split('/')[1];
+    assert.ok(subpackages.some((pkg) => pkg.root === root && pkg.pages.includes('index')));
+    for (const [index, path] of review.photos.entries()) {
+      const hash = originals[index].split('/').pop().split('.')[0];
+      assert.ok(path.startsWith(`/${root}/assets/${hash}`) && path.endsWith('.jpg'));
+      const file = readFileSync(new URL(path.slice(1), dist));
+      assert.equal(file.readUInt16BE(0), 0xffd8);
+      assert.equal(file.readUInt16BE(file.length - 2), 0xffd9);
+    }
+  }
+});
 
 test('小程序切页、退出、重进和清空草稿，改稿后不再复制旧链接', { skip }, async (t) => {
   const storage = new Map();
