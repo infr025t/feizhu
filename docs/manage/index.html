@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: https://infr025t.github.io/feizhu_reviews/; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>肥猪俱乐部管理端</title>
-  <link rel="stylesheet" href="./app.css?v=5">
+  <link rel="stylesheet" href="./app.css?v=6">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </head>
 <body>
   <header class="bar">
@@ -65,7 +65,15 @@
 
   <dialog id="review-editor" aria-labelledby="review-title">
     <form id="review-form">
-      <h2 id="review-title">新增评价</h2>
+      <div class="review-toolbar">
+        <div>
+          <h2 id="review-title" tabindex="-1" autofocus>新增评价</h2>
+          <p id="photo-count" class="meta" role="status">图片选填，可多选</p>
+        </div>
+        <button id="add-photos" class="primary" type="button" aria-describedby="photo-count"><span aria-hidden="true">＋ </span>添加图片</button>
+        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
+      <ul id="photo-previews" class="photo-previews" aria-label="配图预览" hidden></ul>
       <div class="fields">
         <label class="wide">评价类型<select name="kind"><option value="dining">仅堂食</option><option value="delivery">仅外卖（配送至大学城）</option><option value="both">堂食＋外卖（配送至大学城）</option><option value="packaged">预包装食品</option></select></label>
         <label class="wide"><span id="review-name-label">餐厅名称</span><input name="restaurant" maxlength="100" required></label>
@@ -74,10 +82,6 @@
         <label>评分（0–10）<input name="rating" type="number" inputmode="decimal" min="0" max="10" step="0.1" required></label>
         <label class="wide"><span id="review-location-label">显示地点</span><input name="location" maxlength="80" placeholder="例如 陵水 · 黎安大学城" required></label>
         <label class="wide">评价正文<textarea name="body" rows="5" maxlength="6000" required></textarea></label>
-        <div class="wide">
-          <label>添加配图（选填，可多选）<input name="image" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-          <ul id="photo-previews" class="photo-previews" aria-label="配图预览" hidden></ul>
-        </div>
         <label class="check wide"><input name="example" type="checkbox">标记为示例评价</label>
         <label class="check wide"><input name="groupManaged" type="checkbox">群管理编写</label>
       </div>

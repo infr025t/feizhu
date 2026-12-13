@@ -151,6 +151,7 @@ search.addEventListener('input', () => render());
 
 function renderPhotoPreviews() {
   const list = $('photo-previews');
+  $('photo-count').textContent = draftPhotos.length ? `已选 ${draftPhotos.length} 张，可继续添加` : '图片选填，可多选';
   list.hidden = draftPhotos.length === 0;
   list.replaceChildren(...draftPhotos.map((photo, index) => {
     const item = node('li', '');
@@ -180,7 +181,7 @@ function renderPhotoPreviews() {
       if (photo.url) URL.revokeObjectURL(photo.url);
       draftPhotos.splice(draftPhotos.indexOf(photo), 1);
       renderPhotoPreviews();
-      (list.querySelectorAll('.remove-photo')[index] ?? reviewForm.elements.image).focus();
+      (list.querySelectorAll('.remove-photo')[index] ?? $('add-photos')).focus();
     });
     item.append(remove);
     return item;
@@ -193,11 +194,19 @@ function resetPhotos(review) {
   renderPhotoPreviews();
 }
 
+function choosePhotos() {
+  reviewForm.elements.image.click();
+}
+$('add-photos').addEventListener('click', choosePhotos);
+
 reviewForm.elements.image.addEventListener('change', (event) => {
   const input = event.currentTarget;
+  if (!input.files.length) return;
+  const firstAdded = draftPhotos.length;
   for (const file of input.files) draftPhotos.push({ file, url: URL.createObjectURL(file) });
   input.value = '';
   renderPhotoPreviews();
+  $('photo-previews').children[firstAdded].scrollIntoView({ block: 'nearest' });
 });
 
 function reviewSnapshot() {
@@ -247,6 +256,7 @@ function openReview(review, submission) {
   draft.initial = reviewSnapshot();
   window.addEventListener('beforeunload', warnBeforeLeaving);
   $('review-editor').showModal();
+  $('review-editor').scrollTop = 0;
 }
 $('new-review').addEventListener('click', () => openReview());
 
@@ -271,14 +281,20 @@ function renderInbox(message) {
     }
     const actions = node('div', '', 'card-actions');
     const reject = node('button', '不采用', 'quiet-danger');
+    const addPhotos = node('button', '添加图片', 'flat');
     const edit = node('button', review ? '编辑并审核' : '手动录入', 'primary');
-    reject.type = edit.type = 'button';
+    reject.type = addPhotos.type = edit.type = 'button';
     reject.addEventListener('click', () => rejectSubmission(submission));
-    edit.addEventListener('click', () => {
+    function editSubmission() {
       inbox.close();
       openReview(review ? { ...review, ratingScale: 10 } : undefined, submission);
+    }
+    edit.addEventListener('click', editSubmission);
+    addPhotos.addEventListener('click', () => {
+      editSubmission();
+      choosePhotos();
     });
-    actions.append(reject, edit);
+    actions.append(reject, addPhotos, edit);
     item.append(actions);
     return item;
   }));
