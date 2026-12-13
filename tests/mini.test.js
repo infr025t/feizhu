@@ -6,6 +6,23 @@ import { reviewImagePaths } from '../docs/review-photos.js';
 const home = new URL('../miniprogram/dist/pages/home/index.js', import.meta.url);
 const skip = existsSync(home) ? false : '请先构建微信小程序';
 
+test('登录配置与网页一致，游客浏览无需初始化云开发', { skip }, async (t) => {
+  const web = await import('../docs/wechat-config.js');
+  const mini = await import('../miniprogram/dist/shared/wechat-config.js');
+  assert.equal(mini.wechatEnv, web.wechatEnv);
+  assert.equal(mini.loginEnabled, web.loginEnabled);
+  let calls = 0;
+  globalThis.wx = { get cloud() { calls++; return undefined; } };
+  t.after(() => { delete globalThis.wx; });
+  const account = await import('../miniprogram/dist/shared/account.js');
+  assert.equal(account.accountLabel(), web.loginEnabled ? '登录' : '');
+  if (!web.loginEnabled) {
+    await import('../docs/wechat-login.js');
+    await assert.rejects(account.accountAction('identify'), /暂不可用/);
+  }
+  assert.equal(calls, 0);
+});
+
 test('小程序每篇评价的全部详情图均为所属分包内的真实 JPEG', { skip }, async () => {
   const dist = new URL('../../', home);
   const { default: snapshot } = await import(new URL('shared/data.js', dist));

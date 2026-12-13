@@ -1,5 +1,6 @@
 import { categories, delivery, dining, distinctStores, filterKey, group, navigation, openReview, regionNames, reviews, themeKey } from '../../shared/model.js';
 import { matching, sortOptions } from '../../shared/review-list.js';
+import { accountLabel } from '../../shared/account.js';
 import { drawHint, drawRestaurant, getRestaurants, UNIVERSITY } from '../../shared/draw.js';
 import { categoryOptions } from '../../shared/packaged-catalog.js';
 import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from '../../shared/submissions.js';
@@ -42,7 +43,7 @@ Page({
   onShow() {
     const groupOnly = !!wx.getStorageSync(filterKey);
     const changed = groupOnly !== this.data.groupOnly;
-    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly });
+    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly, account: accountLabel() });
     if (changed && this.data.view === 'today') this.refreshDraw();
     this.filterPosts();
   },

@@ -2,3 +2,5 @@
 /docs/regions.json.tmp
 /miniprogram/project.private.config.json
 /miniprogram/dist/
+/miniprogram/cloudfunctions/*/node_modules/
+/miniprogram/feizhu-build-*/

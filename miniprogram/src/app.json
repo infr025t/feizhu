@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/home/index"],
+  "pages": ["pages/home/index", "pages/account/index"],
   "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "肥猪俱乐部",

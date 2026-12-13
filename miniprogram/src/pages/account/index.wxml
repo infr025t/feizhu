@@ -1,0 +1,29 @@
+<view class="shell {{dark ? 'dark' : ''}}">
+  <view class="main account-page">
+    <view class="panel">
+      <view class="account-kicker">肥猪俱乐部</view>
+      <view class="heading">{{member ? '我的账号' : '微信登录'}}</view>
+      <view wx:if="{{!enabled}}" class="notice">微信登录尚未开放。可以返回继续浏览。</view>
+      <block wx:elif="{{!member}}">
+        <view class="notice">用当前微信账号登录后，可在网页使用同一个会员编号。浏览评价和抽取餐厅无需登录。</view>
+        <view class="description">登录时通过微信云开发核验账号标识。无需提供头像、昵称或手机号。投稿仍需在 GitHub 确认。</view>
+        <button class="primary" disabled="{{busy}}" loading="{{busy}}" data-action="identify" bindtap="run">使用微信登录</button>
+      </block>
+      <block wx:else>
+        <view class="account-number">会员编号　{{member}}</view>
+        <view class="section-title">在网页上登录</view>
+        <view class="description">在自己的浏览器打开 infr025t.github.io/feizhu/，点「微信登录」，输入下方登录码。请勿把登录码发给他人。</view>
+        <view wx:if="{{code}}" class="code-box">
+          <view class="code-value">{{code}}</view>
+          <view class="description">剩余 {{seconds}} 秒 · 仅限使用一次</view>
+          <button class="quiet" bindtap="copyCode">复制登录码</button>
+        </view>
+        <button class="primary" disabled="{{busy}}" data-action="issue" bindtap="run">{{code ? '重新生成' : '生成网页登录码'}}</button>
+        <view class="notice">生成后，之前的登录码和网页登录会失效。退出登录也会同时退出网页。</view>
+        <button class="quiet" disabled="{{busy}}" data-action="revoke" bindtap="run">退出登录</button>
+      </block>
+      <view wx:if="{{message}}" class="notice" role="status">{{message}}</view>
+    </view>
+    <view class="back-link" role="button" bindtap="back">返回继续浏览</view>
+  </view>
+</view>

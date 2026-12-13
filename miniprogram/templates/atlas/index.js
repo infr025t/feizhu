@@ -1,4 +1,5 @@
 import { bindCanvas } from './canvas.js';
+import { accountLabel } from '../shared/account.js';
 import { geographicGroups, locate, postsAt } from './atlas-data.js';
 import { distinctStores, filterKey, navigation, openReview, themeKey } from '../shared/model.js';
 import { matching, sortOptions } from '../shared/review-list.js';
@@ -23,7 +24,7 @@ Page({
   onReady() { this.startCanvas(); },
   onShow() {
     const dark = wx.getStorageSync(themeKey) === 'dark';
-    this.setData({ dark, groupOnly: !!wx.getStorageSync(filterKey) });
+    this.setData({ dark, groupOnly: !!wx.getStorageSync(filterKey), account: accountLabel() });
     if (this.data.mode === 'map') this.map?.show(this.scene, dark);
     this.filter();
   },

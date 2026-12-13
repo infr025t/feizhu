@@ -2,6 +2,9 @@
 
 原生小程序直接运行在微信里。首页、大学城评价、其他地区地图和列表、预包装食品、大学城外卖、群聊、抽签和投稿表单沿用手机版网页的分区和数据。评价、二维码、图片和地图随包发布，浏览时无需配置业务域名。
 
+- [备案、提交审核和发布](RELEASE.md)包含游客版操作步骤、审核页面路径、备注参考和真机检查表。
+- [微信账号登录接入指南](WECHAT-LOGIN.md)介绍云函数部署和网页一次性码登录。环境 ID 默认为空，无须开通云服务即可构建游客版。
+
 ## 构建和预览
 
 1. 在代码仓库根目录运行 `python miniprogram/build.py`。脚本从 [评价仓库](https://github.com/infr025t/feizhu_reviews) 的 `main` 分支下载评价和配图。也可以用 `--content-dir` 指定已检出的评价仓库目录。如果缺少 Pillow，先运行 `python -m pip install Pillow`。构建产物位于 `miniprogram/dist/`。

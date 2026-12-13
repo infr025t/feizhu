@@ -1,0 +1,5 @@
+{
+  "triggers": [
+    { "name": "expireClubLogins", "type": "timer", "config": "0 0 * * * * *" }
+  ]
+}

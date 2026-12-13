@@ -1,0 +1,8 @@
+{
+  "name": "feizhu-club-login",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": { "wx-server-sdk": "4.0.2" }
+}

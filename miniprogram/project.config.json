@@ -4,6 +4,7 @@
   "appid": "wxafd1cc69a999b5b9",
   "compileType": "miniprogram",
   "miniprogramRoot": "dist/",
+  "cloudfunctionRoot": "cloudfunctions/",
   "setting": {
     "urlCheck": true,
     "es6": true,

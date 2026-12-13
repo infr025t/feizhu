@@ -1,6 +1,6 @@
 <import src="../shared/header.wxml" />
 <view class="shell {{dark ? 'dark' : ''}}">
-  <template is="site-header" data="{{view, dark, navigation}}" />
+  <template is="site-header" data="{{view, dark, navigation, account}}" />
   <view class="main">
     <view wx:if="{{review}}" class="review">
       <view class="meta">

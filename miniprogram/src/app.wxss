@@ -9,6 +9,7 @@ view, text, input, textarea, picker, image, canvas, button { box-sizing: border-
 .pill { font-size: 23rpx; padding: 12rpx 16rpx; border-radius: 72rpx; color: var(--accent); background: var(--soft); font-weight: 750; white-space: nowrap; }
 .pill.selected { outline: 2rpx solid var(--accent); }
 .pill.theme-toggle { padding-inline: 14rpx; }
+.pill.account-link { color: var(--green); background: var(--tag); padding-inline: 18rpx; }
 .navigation { display: flex; }
 .nav-item { flex: 1; text-align: center; font-size: 25rpx; line-height: 68rpx; color: var(--muted); white-space: nowrap; }
 .nav-item.current { color: var(--accent); border-bottom: 3rpx solid var(--accent); font-weight: 750; }

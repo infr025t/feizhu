@@ -6,6 +6,7 @@
         <view class="pill theme-toggle" bindtap="toggleTheme" aria-label="切换日夜模式">{{dark ? '☀' : '☾'}}</view>
         <view class="pill {{view === 'today' ? 'selected' : ''}}" bindtap="switchView" data-view="today">⚄ 今天吃什么</view>
         <view class="pill {{view === 'submit' ? 'selected' : ''}}" bindtap="switchView" data-view="submit">在线投稿</view>
+        <navigator wx:if="{{account}}" class="pill account-link" url="/pages/account/index" aria-label="{{account === '登录' ? '微信登录' : '我的账号'}}">{{account}}</navigator>
       </view>
     </view>
     <view class="navigation">

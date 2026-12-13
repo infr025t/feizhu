@@ -4,6 +4,8 @@
 
 微信小程序工程位于 [`miniprogram/`](miniprogram/README.md)。构建时从评价仓库打包评价、地区、栏目和配图，地图和群二维码沿用代码仓库的素材。
 
+微信登录默认关闭。现在可按[游客版备案、提审和发布指南](miniprogram/RELEASE.md)操作。准备开通云服务时，按[两端微信登录接入指南](miniprogram/WECHAT-LOGIN.md)配置。登录只用于识别会员，管理端和投稿仍沿用 GitHub 权限。
+
 修改前端脚本或样式后，在 `docs/index.html` 中更新样式和入口脚本的 `v` 参数。地区浏览模块会使用同一个版本参数。
 
 - [评价仓库 `feizhu_reviews`](https://github.com/infr025t/feizhu_reviews) 保存 `reviews.json`、`assets/reviews/`、`regions.json` 和 `packaged.json`。网页从评价仓库的 GitHub Pages 读取数据，管理端直接向该仓库提交改动。

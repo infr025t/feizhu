@@ -199,7 +199,7 @@ def build(stage, data):
     packages.append(maps(stage, regions))
     module(stage / 'shared/data.js', {'reviews': reviews, 'regions': regions,
                                      'categories': read(data / 'packaged.json'), 'group': group})
-    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions']:
+    for name in ['draw', 'geography', 'dining-service', 'packaged-catalog', 'review-store', 'review-list', 'submissions', 'wechat-config']:
         browser_module(f'{name}.js', stage / 'shared')
     config = read(stage / 'app.json')
     config['subpackages'] = packages
