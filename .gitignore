@@ -4,3 +4,7 @@
 /miniprogram/dist/
 /miniprogram/cloudfunctions/*/node_modules/
 /miniprogram/feizhu-build-*/
+.wrangler/
+.dev.vars*
+.env*
+node_modules/

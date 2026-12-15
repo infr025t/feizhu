@@ -15,6 +15,7 @@
 - `docs/manage/` 是电脑和手机共用的管理应用，可安装到手机主屏幕。通过 GitHub 写入权限验证后，可以直接提交评价、地区和食品栏目。[管理端操作指南](https://infr025t.github.io/feizhu/manage/guide.html)
 - [QQ 群投稿](https://infr025t.github.io/feizhu/?view=submit&via=qq)在浏览器本地生成文字，群友自行粘贴到 QQ 群，图片单独随稿发送。管理员点「导入群投稿」粘贴完整文字，核对后可添加配图并发布。无需投稿人注册 GitHub 账号。网站不读取 QQ 消息，也不自动发送。
 - [GitHub 投稿](https://infr025t.github.io/feizhu/?view=submit&via=github)由投稿人用 GitHub 账号提交到评价仓库的公开 Issues。管理端点「审核 GitHub 投稿」查看。审核结果保存在评价仓库的 `submission-decisions.json`，迁移前的投稿也可继续审核。
+- [免登录直接投稿](worker/README.md)是可选功能，默认关闭。配置后由独立的 Cloudflare Worker 用站点账号在同一仓库创建公开 Issue。只接收文字，投稿人无需登录，管理端照常审核。令牌只保存在 Worker 的 Secrets 中。
 
 「其他地区」的悬浮按钮会展开为左侧导航，可从中选择世界地图或列表。点击导航外会把导航缩回原位。地图从洲逐级进入国家、省级行政区和城市，可用地图左上角的按钮返回上一级。日本和新加坡从国家直接到城市。国内列表按大区、省级行政区和城市展开，暂未收录地区的省级行政区会标灰。地图城市使用内置资料，缺少的城市可在管理端填写位置后加入。底图和行政区来自 [Natural Earth 5.1.2](https://www.naturalearthdata.com/about/)，无需调用在线地图服务。`tools/build-map-data.py` 将 Natural Earth 的 `ne_50m_admin_0_countries.geojson`、`ne_10m_admin_1_states_provinces.geojson` 和 `ne_10m_populated_places.geojson` 文件转换为发布数据。
 
@@ -22,7 +23,7 @@
 
 在帖子、详情或抽取结果点「想吃」，可从首页的[想吃清单](https://infr025t.github.io/feizhu/?view=saved)再次找到。点「已加入」移除。按帖子 ID 保存，同一篇评价通过多个入口加入只记一次。清单、主题和群管理筛选保存在当前浏览器，网页和小程序各自保存，清空应用数据可能丢失。勾选「只抽想吃」时，只使用清单中符合其他抽取条件的餐厅评价，预包装食品不参与抽签。
 
-两种投稿方式共用一份本机草稿，切换方式可继续编辑。改稿后需要重新生成群投稿或 GitHub 投稿链接，提交后请手动清空草稿。管理端发布的评价统一写入 `reviews.json`。第一张配图用作列表封面。评价详情页支持复制直达链接，群聊页支持复制群号。
+各种投稿方式共用一份本机草稿，切换方式可继续编辑。改稿后需要重新生成群投稿或 GitHub 投稿链接，提交后请手动清空草稿。管理端发布的评价统一写入 `reviews.json`。第一张配图用作列表封面。评价详情页支持复制直达链接，群聊页支持复制群号。
 
 未上传照片的帖子使用 `docs/assets/review-placeholder.png`。
 

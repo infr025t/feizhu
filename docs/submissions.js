@@ -5,6 +5,9 @@ const legacyRepository = 'infr025t/feizhu';
 const issuePage = (repository) => `https://github.com/${repository}/issues`;
 const prefix = '[食评投稿]';
 const marker = '<!-- feizhu-review:v1 -->';
+const guestMarker = '<!-- feizhu-guest:v1 -->';
+const guestStart = guestMarker + '\n网页访客投稿，站点账号代为提交。内容未经审核，不代表账号持有人的观点。\n\n```json\n';
+const guestEnd = '\n```';
 export const submissionKinds = { ...diningServiceLabels, packaged: '预包装食品' };
 export const draftKey = 'feizhu-submission-draft-v1';
 
@@ -50,12 +53,26 @@ export function prepareSubmission(input) {
   return { body, url: url.length <= 7500 ? url : null, blankUrl };
 }
 
+export function prepareGuestIssue(input) {
+  const review = normalizeSubmission(input);
+  // Keep visitor text inside a single code block, including line breaks, mentions and Markdown.
+  const json = JSON.stringify(review, null, 2).replace(/[@`<>&]/g, char =>
+    '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  return { title: prefix + ' 网页访客投稿', body: guestStart + json + guestEnd };
+}
+
 export function parseSubmission(issue, repository = reviewRepository) {
   if (issue.pull_request || !Number.isSafeInteger(issue.number) || issue.number <= 0 || !issue.title?.startsWith(prefix)) return null;
   let review = null;
   const body = issue.body?.replace(/\r\n/g, '\n') ?? '';
   const split = body.indexOf('\n\n---\n\n');
-  if (body.startsWith(`${marker}\n`) && split >= 0) {
+  const guest = body.startsWith(guestMarker);
+  if (body.startsWith(guestStart) && body.endsWith(guestEnd)) {
+    try {
+      const input = JSON.parse(body.slice(guestStart.length, -guestEnd.length));
+      review = normalizeSubmission({ ...input, rating: String(input.rating) });
+    } catch { /* A malformed or edited issue needs manual review. */ }
+  } else if (body.startsWith(`${marker}\n`) && split >= 0) {
     const rows = body.slice(marker.length + 1, split).split('\n');
     const input = Object.fromEntries(Object.entries(fields).map(([key, label]) => [key, rows.find((row) => row.startsWith(`${label}：`))?.slice(label.length + 1)]));
     input.kind = Object.keys(submissionKinds).find((kind) => submissionKinds[kind] === input.kind);
@@ -63,7 +80,7 @@ export function parseSubmission(issue, repository = reviewRepository) {
     try { review = normalizeSubmission(input); } catch { /* The reviewer can read and enter the original manually. */ }
   }
   const key = repository === legacyRepository ? String(issue.number) : `reviews:${issue.number}`;
-  return { key, repository, number: issue.number, url: `${issuePage(repository)}/${issue.number}`, author: issue.user?.login ?? '', title: issue.title, review };
+  return { key, repository, number: issue.number, url: `${issuePage(repository)}/${issue.number}`, author: issue.user?.login ?? '', guest, title: issue.title, review };
 }
 
 async function openSubmissions(repository) {

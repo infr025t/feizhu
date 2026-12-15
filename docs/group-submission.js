@@ -1,4 +1,4 @@
-import { normalizeSubmission, submissionKinds } from './submissions.js?v=20261215-2';
+import { normalizeSubmission, submissionKinds } from './submissions.js?v=20261215-3';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
 const header = '【肥猪俱乐部投稿】';

@@ -4,8 +4,8 @@ import { categoriesPath, decisionsPath, reviewRepository, reviewStoreURL } from 
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
-import { listSubmissions, submissionKinds } from '../submissions.js?v=20261215-2';
-import { parseGroupSubmission } from '../group-submission.js?v=20261215-2';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261215-3';
+import { parseGroupSubmission } from '../group-submission.js?v=20261215-3';
 import { matching, withCategories } from '../review-list.js?v=20261215-1';
 
 const $ = (id) => document.getElementById(id);
@@ -357,7 +357,8 @@ function renderInbox(message) {
     source.href = url;
     source.target = '_blank';
     source.rel = 'noopener noreferrer';
-    const meta = node('p', [author && `@${author}`, `#${number}`, review && submissionKinds[review.kind]].filter(Boolean).join(' · ') + ' · ', 'meta');
+    const sender = submission.guest ? '网页访客代投' : author && `@${author}`;
+    const meta = node('p', [sender, `#${number}`, review && submissionKinds[review.kind]].filter(Boolean).join(' · ') + ' · ', 'meta');
     meta.append(source);
     item.append(node('h3', review?.restaurant ?? title), meta);
     if (review) {

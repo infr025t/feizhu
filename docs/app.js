@@ -3,8 +3,9 @@ import { createWishlist, matching, sortOptions as postSortOptions, wishlistKey, 
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261215-2';
-import { formatGroupSubmission } from './group-submission.js?v=20261215-2';
+import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261215-3';
+import { formatGroupSubmission } from './group-submission.js?v=20261215-3';
+import { guestEnabled, setupGuestSubmission } from './guest-submission.js?v=1';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
@@ -606,6 +607,7 @@ async function submissionPage() {
   const panel = element('div', 'submission-panel');
   panel.innerHTML = `
     <div class="submission-methods" role="group" aria-label="投稿方式">
+      ${guestEnabled ? '<button type="button" data-method="guest">直接投稿</button>' : ''}
       <button type="button" data-method="qq">QQ 群投稿</button>
       <button type="button" data-method="github">GitHub 投稿</button>
     </div>
@@ -622,6 +624,11 @@ async function submissionPage() {
       <label class="wide" id="submission-category" hidden>食品栏目<select name="category" disabled></select></label>
       <label class="wide"><span id="submission-location">显示地点</span><input name="location" maxlength="80" required></label>
       <label class="wide">评价正文<textarea name="body" rows="7" maxlength="6000" required placeholder="可以写口味、价格、分量和体验。请避免填写手机号等个人信息。"></textarea></label>
+      <div class="wide guest-check" hidden>
+        <label><input type="checkbox" disabled>我同意原稿在 GitHub 公开，已检查并去除个人信息。</label>
+        <div class="guest-widget"></div>
+        <p role="status"></p>
+      </div>
       <p class="wide submission-message" role="status" id="submission-status">正在读取地区和栏目…</p>
       <div class="wide"><button class="primary-button" type="submit" disabled>生成群投稿</button></div>
     </form>
@@ -652,16 +659,21 @@ async function submissionPage() {
   const groupLink = copy.querySelector('#group-page');
   const draftButton = draftCopy.querySelector('button');
   const methodButtons = panel.querySelectorAll('[data-method]');
-  let groupMode;
+  const guest = guestEnabled ? setupGuestSubmission(panel) : null;
+  let groupMode, guestMode;
   let catalog = [];
   const inMiniProgram = () => embeddedInWeChat || window.__wxjs_environment === 'miniprogram' || /\bminiProgram\b/i.test(navigator.userAgent);
   function chooseMethod(method) {
     groupMode = method === 'qq';
+    guestMode = method === 'guest';
+    guest?.activate(guestMode);
     for (const button of methodButtons) button.setAttribute('aria-pressed', String(button.dataset.method === method));
-    panel.querySelector('.method-note').textContent = groupMode
-      ? '无需 GitHub 账号。将生成的文字复制到 QQ 群，配图可以和文字一起发送。'
-      : '原稿和附件会在 GitHub 公开。请在 GitHub 登录后确认提交。';
-    send.textContent = groupMode ? '生成群投稿' : inMiniProgram() ? '生成投稿链接' : '前往 GitHub 提交';
+    panel.querySelector('.method-note').textContent = {
+      guest: '无需登录。站点账号会代你在 GitHub 上提交文字，审核前原稿就会公开。如需配图，可选 QQ 群投稿。',
+      qq: '无需 GitHub 账号。将生成的文字复制到 QQ 群，配图可以和文字一起发送。',
+      github: '原稿和附件会在 GitHub 公开。请在 GitHub 登录后确认提交。',
+    }[method];
+    send.textContent = { guest: '提交评价', qq: '生成群投稿', github: inMiniProgram() ? '生成投稿链接' : '前往 GitHub 提交' }[method];
     copy.hidden = true;
     groupLink.hidden = !groupMode;
     draftButton.textContent = groupMode ? '复制群投稿' : '复制原稿';
@@ -674,7 +686,8 @@ async function submissionPage() {
     history.replaceState(history.state, '', url);
   });
   const requestedMethod = params.get('via');
-  chooseMethod(requestedMethod === 'qq' || requestedMethod === 'github' ? requestedMethod : inMiniProgram() ? 'github' : 'qq');
+  const defaultMethod = inMiniProgram() ? 'github' : guestEnabled ? 'guest' : 'qq';
+  chooseMethod([...methodButtons].some(button => button.dataset.method === requestedMethod) ? requestedMethod : defaultMethod);
   inputs.kind.replaceChildren(...Object.entries(submissionKinds).map(([id, name]) => new Option(name, id)));
 
   function selectKind() {
@@ -722,15 +735,21 @@ async function submissionPage() {
   clearDraft.addEventListener('click', () => {
     if (!window.confirm('清空本机投稿草稿？已发送的内容不受影响。')) return;
     form.reset();
+    guest?.reset();
     selectKind();
     saveDraft();
     inputs.restaurant.focus();
   });
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (send.disabled) return;
     copyStatus.textContent = '';
     try {
       const values = Object.fromEntries(new FormData(form));
+      if (guestMode) {
+        await guest.submit(values);
+        return;
+      }
       if (groupMode) {
         draftCopy.querySelector('textarea').value = formatGroupSubmission(values, catalog);
         copy.querySelector('.submission-handoff').textContent = '请核对原稿。网页只生成文字，需要你在 QQ 群里手动发送。';

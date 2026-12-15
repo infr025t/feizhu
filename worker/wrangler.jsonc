@@ -1,0 +1,14 @@
+{
+  "name": "feizhu-submit",
+  "main": "index.js",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "SUBMISSION_LIMIT",
+      "namespace_id": "57311",
+      "simple": { "limit": 6, "period": 60 }
+    }
+  ]
+}
