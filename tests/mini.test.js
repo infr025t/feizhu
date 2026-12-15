@@ -6,6 +6,54 @@ import { reviewImagePaths } from '../docs/review-photos.js';
 const home = new URL('../miniprogram/dist/pages/home/index.js', import.meta.url);
 const skip = existsSync(home) ? false : '请先构建微信小程序';
 
+test('小程序首页搜索、详情移除和只抽想吃共享本机清单', { skip }, async (t) => {
+  const storage = new Map();
+  let definition;
+  globalThis.Page = (page) => { definition = page; };
+  globalThis.wx = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, structuredClone(value)),
+    pageScrollTo() {}, showToast() {}, setNavigationBarTitle() {},
+  };
+  t.after(() => { delete globalThis.Page; delete globalThis.wx; });
+  const { reviews } = await import('../miniprogram/dist/shared/model.js');
+  const item = reviews.find((review) => review.region === '大学城' && review.service && !review.example);
+  assert.ok(item);
+  const makePage = () => ({
+    ...definition, data: structuredClone(definition.data),
+    setData(patch, callback) { Object.assign(this.data, patch); callback?.(); },
+  });
+  await import(home.href + '?wishlist');
+  const list = makePage();
+  t.after(() => list.onUnload());
+  list.onLoad();
+  list.onShow();
+  list.homeInput({ detail: { value: item.restaurant } });
+  list.searchAll();
+  assert.equal(list.data.view, 'search');
+  assert.ok(list.data.items.some((review) => review.id === item.id));
+  list.toggleWish({ currentTarget: { dataset: { id: item.id } } });
+  list.show('saved');
+  assert.equal(list.data.items.length, 1);
+  assert.ok(list.data.items[0].saved);
+  list.show('today');
+  list.changeDraw({ currentTarget: { dataset: { key: 'savedOnly' } }, detail: { value: ['saved'] } });
+  list.draw();
+  assert.equal(list.data.result.id, item.id);
+  list.onShow();
+  assert.equal(list.data.result.id, item.id);
+  await import(new URL('../miniprogram/dist' + item.detailRoute + '.js', import.meta.url));
+  const detail = makePage();
+  detail.onLoad({ review: item.id });
+  detail.onShow();
+  assert.ok(detail.data.review.saved);
+  detail.toggleWish();
+  list.onShow();
+  assert.equal(list.data.savedCount, 0);
+  assert.equal(list.data.result, null);
+  assert.ok(list.data.drawEmpty);
+});
+
 test('登录配置与网页一致，游客浏览无需初始化云开发', { skip }, async (t) => {
   const web = await import('../docs/wechat-config.js');
   const mini = await import('../miniprogram/dist/shared/wechat-config.js');

@@ -1,4 +1,4 @@
-import { navigation, reviews, themeKey } from '../shared/model.js';
+import { markSaved, navigation, reviews, syncWishes, themeKey, toggleWish } from '../shared/model.js';
 import { accountLabel } from '../shared/account.js';
 
 Page({
@@ -10,7 +10,14 @@ Page({
     this.setData({ review, photos });
     wx.setNavigationBarTitle({ title: review.restaurant });
   },
-  onShow() { this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', account: accountLabel() }); },
+  onShow() {
+    syncWishes();
+    this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', account: accountLabel(), review: markSaved(this.data.review) });
+  },
+  toggleWish() {
+    toggleWish(this.data.review.id);
+    this.setData({ review: markSaved(this.data.review) });
+  },
   toggleTheme() {
     const dark = !this.data.dark;
     wx.setStorageSync(themeKey, dark ? 'dark' : 'light');

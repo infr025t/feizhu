@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: https://infr025t.github.io/feizhu_reviews/; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>肥猪俱乐部管理端</title>
-  <link rel="stylesheet" href="./app.css?v=6">
+  <link rel="stylesheet" href="./app.css?v=7">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=10"></script>
+  <script type="module" src="./app.js?v=11"></script>
 </head>
 <body>
   <header class="bar">
@@ -53,7 +53,7 @@
         <button class="flat" id="new-category" type="button">＋ 新增食品栏目</button>
       </div>
       <label for="search">搜索评价</label>
-      <input id="search" type="search" placeholder="餐厅、食品、地点或栏目" autocomplete="off">
+      <input id="search" type="search" placeholder="搜店名、地点、栏目或正文，用空格组合关键词" autocomplete="off">
       <div class="list-toolbar">
         <p id="list-status" role="status"></p>
         <button class="flat" id="reload" type="button">刷新列表</button>
@@ -73,6 +73,7 @@
         <button id="add-photos" class="primary" type="button" aria-describedby="photo-count"><span aria-hidden="true">＋ </span>添加图片</button>
         <input name="image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
+      <p class="error" id="photo-warning" role="alert"></p>
       <ul id="photo-previews" class="photo-previews" aria-label="配图预览" hidden></ul>
       <div class="fields">
         <label class="wide">评价类型<select name="kind"><option value="dining">仅堂食</option><option value="delivery">仅外卖（配送至大学城）</option><option value="both">堂食＋外卖（配送至大学城）</option><option value="packaged">预包装食品</option></select></label>

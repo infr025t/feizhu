@@ -6,12 +6,16 @@
       <view class="meta">
         <text wx:if="{{review.groupManaged}}" class="author">群管理编写</text>
         <text wx:if="{{review.serviceLabel}}" class="tag">{{review.serviceLabel}}</text>
+        <text wx:if="{{review.categoryLabel}}" class="tag">{{review.categoryLabel}}</text>
         <text>{{review.displayLocation}}</text>
         <text wx:if="{{review.example}}" class="example">示例评价</text>
         <text>{{review.date}}</text>
       </view>
       <view class="restaurant">{{review.restaurant}}</view>
-      <template is="review-rating" data="{{review}}" />
+      <view class="review-actions">
+        <template is="review-rating" data="{{review}}" />
+        <template is="wish-button" data="{{review}}" />
+      </view>
       <view class="review-copy"><text class="full-text">{{review.body}}</text></view>
       <view class="gallery"><image wx:for="{{photos}}" wx:key="*this" src="{{item}}" mode="widthFix" data-url="{{item}}" bindtap="preview" /></view>
     </view>

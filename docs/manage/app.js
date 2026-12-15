@@ -5,6 +5,7 @@ import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
 import { listSubmissions, submissionKinds } from '../submissions.js?v=20261212-2';
+import { matching, withCategories } from '../review-list.js?v=20261215-1';
 
 const $ = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -25,6 +26,7 @@ let cities = [];
 let atlasRequest = 0;
 let stateVersion = 0;
 let draftPhotos = [];
+let checkingPhotos;
 let submissions = [];
 let inboxWarning = '';
 
@@ -41,10 +43,6 @@ function options(select, items, placeholder) {
 
 function sortPlaces(items) {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-}
-
-function key(value) {
-  return (value ?? '').trim().normalize('NFKC').toLowerCase();
 }
 
 function card(review, categoryLabel) {
@@ -76,13 +74,12 @@ function card(review, categoryLabel) {
 }
 
 function render(message) {
-  const query = key(search.value);
-  const labels = new Map(categoryOptions(state.categories).map(({ id, name }) => [id, name]));
-  const matching = state.reviews.filter((review) => [review.restaurant, review.location, review.region, labels.get(review.category), diningServiceLabels[diningService(review)]]
-    .some((value) => key(value).includes(query)));
-  matching.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  $('records').replaceChildren(...(matching.length ? matching.map((review) => card(review, labels.get(review.category))) : [node('li', query ? '没有符合搜索条件的评价。' : '还没有评价。', 'empty')]));
-  $('list-status').textContent = message ?? `显示 ${matching.length} 条，共 ${state.reviews.length} 条评价`;
+  const query = search.value.trim();
+  const results = matching(withCategories(state.reviews, state.categories), query, false);
+  // Only original records can be passed to the editor and its conflict check.
+  const originals = new Map(state.reviews.map((review) => [review.id, review]));
+  $('records').replaceChildren(...(results.length ? results.map((review) => card(originals.get(review.id), review.categoryLabel)) : [node('li', query ? '没有符合搜索条件的评价。' : '还没有评价。', 'empty')]));
+  $('list-status').textContent = message ?? `显示 ${results.length} 条，共 ${state.reviews.length} 条评价`;
 }
 
 verifyForm.addEventListener('submit', async (event) => {
@@ -149,9 +146,15 @@ $('reload').addEventListener('click', async (event) => {
 });
 search.addEventListener('input', () => render());
 
+function photoStatus() {
+  const pending = draftPhotos.filter((photo) => photo.file).length;
+  $('photo-count').textContent = pending ? `已选 ${draftPhotos.length} 张，正处理 ${pending} 张`
+    : draftPhotos.length ? `已选 ${draftPhotos.length} 张，可继续添加` : '图片选填，可多选';
+}
+
 function renderPhotoPreviews() {
   const list = $('photo-previews');
-  $('photo-count').textContent = draftPhotos.length ? `已选 ${draftPhotos.length} 张，可继续添加` : '图片选填，可多选';
+  photoStatus();
   list.hidden = draftPhotos.length === 0;
   list.replaceChildren(...draftPhotos.map((photo, index) => {
     const item = node('li', '');
@@ -175,6 +178,26 @@ function renderPhotoPreviews() {
       });
       item.append(cover);
     }
+    if (draftPhotos.length > 1) {
+      const order = node('div', '', 'photo-order');
+      for (const [delta, label] of [[-1, '前移'], [1, '后移']]) {
+        const target = index + delta;
+        if (!draftPhotos[target]) continue;
+        const move = node('button', label, 'flat');
+        move.type = 'button';
+        move.setAttribute('aria-label', `将第 ${index + 1} 张${label}`);
+        move.addEventListener('click', () => {
+          draftPhotos.splice(index, 1);
+          draftPhotos.splice(target, 0, photo);
+          renderPhotoPreviews();
+          const moved = list.children[target];
+          (moved.querySelector(`[aria-label$="${label}"]`) ?? moved.querySelector('.photo-order button')).focus();
+          moved.scrollIntoView({ block: 'nearest' });
+        });
+        order.append(move);
+      }
+      item.append(order);
+    }
     const remove = node('button', `移除第 ${index + 1} 张`, 'quiet-danger remove-photo');
     remove.type = 'button';
     remove.addEventListener('click', () => {
@@ -190,6 +213,8 @@ function renderPhotoPreviews() {
 
 function resetPhotos(review) {
   for (const photo of draftPhotos) if (photo.url) URL.revokeObjectURL(photo.url);
+  $('photo-warning').textContent = '';
+  reviewForm.querySelector('[type="submit"]').disabled = false;
   draftPhotos = reviewImagePaths(review).map((path) => ({ path }));
   renderPhotoPreviews();
 }
@@ -199,6 +224,42 @@ function choosePhotos() {
 }
 $('add-photos').addEventListener('click', choosePhotos);
 
+// The editor replaces the array when it closes. Never attach a late result to a new draft.
+async function preparePhotos(batch) {
+  if (checkingPhotos === batch) return;
+  checkingPhotos = batch;
+  const save = reviewForm.querySelector('[type="submit"]');
+  save.disabled = true;
+  $('photo-warning').textContent = '';
+  try {
+    while (draftPhotos === batch) {
+      const photo = batch.find((entry) => entry.file);
+      if (!photo) break;
+      const file = photo.file;
+      try {
+        if (file.type && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('请选择 JPG、PNG 或 WebP。');
+        const upload = await compressPicture(file);
+        if (batch !== draftPhotos || !batch.includes(photo)) continue;
+        const path = './' + upload.path;
+        if (batch.some((entry) => entry.path === path)) throw new Error('和已选图片重复。');
+        photo.upload = upload;
+        photo.path = path;
+        delete photo.file;
+        photoStatus();
+      } catch (error) {
+        if (batch !== draftPhotos || !batch.includes(photo)) continue;
+        URL.revokeObjectURL(photo.url);
+        batch.splice(batch.indexOf(photo), 1);
+        $('photo-warning').textContent += `已跳过「${file.name}」。${error.message}\n`;
+        renderPhotoPreviews();
+      }
+    }
+  } finally {
+    if (checkingPhotos === batch) checkingPhotos = undefined;
+    if (draftPhotos === batch) save.disabled = false;
+  }
+}
+
 reviewForm.elements.image.addEventListener('change', (event) => {
   const input = event.currentTarget;
   if (!input.files.length) return;
@@ -207,6 +268,7 @@ reviewForm.elements.image.addEventListener('change', (event) => {
   input.value = '';
   renderPhotoPreviews();
   $('photo-previews').children[firstAdded].scrollIntoView({ block: 'nearest' });
+  preparePhotos(draftPhotos);
 });
 
 function reviewSnapshot() {
@@ -434,7 +496,7 @@ places.city.addEventListener('change', showCityFields);
 
 for (const dialog of document.querySelectorAll('dialog')) {
   function canClose() {
-    if (dialog.querySelector('[type="submit"]')?.disabled || dialog.querySelector('[data-close]').disabled) return false;
+    if (dialog.querySelector('[data-close]').disabled) return false;
     return dialog !== $('review-editor') || !unsaved() || window.confirm('评价有未保存的修改，确定放弃文字和配图的改动？');
   }
   dialog.querySelector('[data-close]').addEventListener('click', () => { if (canClose()) dialog.close(); });
@@ -475,21 +537,12 @@ async function submit(event, errorMessage, successMessage, operation) {
 }
 
 reviewForm.addEventListener('submit', (event) => submit(event, $('review-error'), '评价已提交，等待公开网页更新。', async () => {
-  const selected = new Map();
-  const paths = [];
-  for (const photo of draftPhotos) {
-    if (photo.file) {
-      const upload = await compressPicture(photo.file);
-      selected.set(upload.path, upload);
-      paths.push(`./${upload.path}`);
-    } else {
-      paths.push(photo.path);
-    }
-  }
+  const selected = draftPhotos.filter((photo) => photo.upload).map((photo) => photo.upload);
+  const paths = draftPhotos.map((photo) => photo.path);
   const review = reviewFields(reviewForm, paths, draft);
   const message = draft.submission ? `Publish review submission ${draft.submission.repository}#${draft.submission.number}` : draft.previous ? 'Update restaurant review' : 'Add restaurant review';
   return session.publish(message, (current) => {
-    const update = updateReview(current, review, draft.previous, [...selected.values()]);
+    const update = updateReview(current, review, draft.previous, selected);
     return draft.submission ? { ...update, decisions: decideSubmission(current, draft.submission, 'approved') } : update;
   });
 }));

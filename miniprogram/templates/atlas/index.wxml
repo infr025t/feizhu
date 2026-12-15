@@ -52,7 +52,7 @@
       </view>
       <template is="feed-order" data="{{count: items.length, sortOptions, sortBy, ascending}}" />
       <view wx:if="{{items.length}}" class="grid-feed"><block wx:for="{{items}}" wx:key="id"><template is="review-card" data="{{review: item, cover: true, showDate: true}}" /></block></view>
-      <view wx:else class="panel notice">{{query || groupOnly ? '未找到符合条件的帖子。' : '该地区暂未发布评价。'}}</view>
+      <view wx:else class="panel notice">{{query || groupOnly ? '没有符合条件的评价。' : '该地区暂未发布评价。'}}<view wx:if="{{query || groupOnly}}" class="text-link" bindtap="clearFilters">清除搜索和筛选</view></view>
     </view>
   </view>
   <view class="mode-over {{menu ? 'visible' : ''}}" bindtap="closeMenu" />

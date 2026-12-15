@@ -29,6 +29,7 @@
     <view class="meta">
       <text wx:if="{{review.groupManaged}}" class="author">群管理编写</text>
       <text wx:if="{{review.serviceLabel}}" class="tag">{{review.serviceLabel}}</text>
+      <text wx:if="{{review.categoryLabel}}" class="tag">{{review.categoryLabel}}</text>
       <text>{{review.displayLocation}}</text>
       <text wx:if="{{review.example}}" class="example">示例评价</text>
       <text wx:if="{{showDate}}">{{review.date}}</text>
@@ -36,8 +37,15 @@
     <view class="restaurant">{{review.restaurant}}</view>
     <template is="review-rating" data="{{review}}" />
     <view class="review-copy"><text class="excerpt">{{review.body}}</text></view>
-    <text class="text-link">查看完整评价</text>
+    <view class="review-actions">
+      <text class="text-link">查看完整评价</text>
+      <template is="wish-button" data="{{review}}" />
+    </view>
   </view>
+</template>
+
+<template name="wish-button">
+  <view class="wish-button {{review.saved ? 'saved' : ''}}" catchtap="toggleWish" data-id="{{review.id}}" role="button" aria-label="{{review.saved ? '从想吃清单移除' : '加入想吃清单'}}">{{review.saved ? '♥ 已加入' : '♡ 想吃'}}</view>
 </template>
 
 <template name="review-rating">

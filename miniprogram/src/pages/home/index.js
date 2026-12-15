@@ -1,4 +1,4 @@
-import { categories, delivery, dining, distinctStores, filterKey, group, navigation, openReview, regionNames, reviews, themeKey } from '../../shared/model.js';
+import { categories, delivery, dining, distinctStores, filterKey, group, markSaved, navigation, openReview, regionNames, reviews, syncWishes, themeKey, toggleWish, wishlist } from '../../shared/model.js';
 import { matching, sortOptions } from '../../shared/review-list.js';
 import { accountLabel } from '../../shared/account.js';
 import { drawHint, drawRestaurant, getRestaurants, UNIVERSITY } from '../../shared/draw.js';
@@ -12,12 +12,13 @@ const draftNotice = '草稿自动保存在本机，提交后可手动清空。';
 const blankFields = { rating: '', restaurant: '', location: '', body: '' };
 const modes = ['uniform', 'weak', 'strong'];
 const modeNames = ['完全不加权', '按评分弱加权（50%）', '按评分强加权（100%）'];
-const views = new Set(['home', 'university', 'packaged', 'delivery', 'group', 'today', 'submit']);
+const views = new Set(['home', 'university', 'packaged', 'delivery', 'group', 'today', 'submit', 'search', 'saved']);
 const particles = Array.from({ length: 20 }, (_, i) => ({ id: i, x: (i * 41) % 100, delay: (i * 39) % 490, color: ['#ef9872','#eab95c','#83a97d','#a88ebc'][i % 4] }));
 
 Page({
   data: {
     view: 'home', navigation, latest: reviews[0] || null, dark: false, query: '', groupOnly: false,
+    homeQuery: '', savedCount: 0, savedOnly: false,
     items: [], roots, children: [], category: '', categoryRoot: '', categoryName: '', group,
     deliveryStores: distinctStores(delivery), regionNames, drawRegion: 0, modeNames, drawMode: 0, result: null,
     sortOptions, sortBy: 0, ascending: false,
@@ -45,15 +46,16 @@ Page({
     const changed = groupOnly !== this.data.groupOnly;
     this.setData({ dark: wx.getStorageSync(themeKey) === 'dark', groupOnly, account: accountLabel() });
     if (changed && this.data.view === 'today') this.refreshDraw();
-    this.filterPosts();
+    syncWishes();
+    this.refreshWishes();
   },
   onHide() { this.flushDraft(); },
   onUnload() { this.flushDraft(); clearTimeout(this.ribbonTimer); },
 
-  show(view, category) {
+  show(view, category, query = '') {
     this.flushDraft();
     const next = views.has(view) ? view : 'home';
-    this.setData({ view: next, query: '', handoff: null, submissionError: '' });
+    this.setData({ view: next, query, handoff: null, submissionError: '' });
     if (next === 'packaged') this.chooseCategory(category || roots[0]?.id);
     else if (next === 'today') this.refreshDraw();
     else this.filterPosts();
@@ -83,7 +85,28 @@ Page({
   },
 
   categoryTap(event) { this.chooseCategory(event.currentTarget.dataset.id); },
+  homeInput(event) { this.setData({ homeQuery: event.detail.value }); },
+  searchAll() { this.show('search', null, this.data.homeQuery); },
   queryInput(event) { this.setData({ query: event.detail.value }); this.filterPosts(); },
+  clearFilters() {
+    wx.setStorageSync(filterKey, false);
+    this.setData({ query: '', groupOnly: false });
+    this.filterPosts();
+  },
+
+  toggleWish(event) {
+    toggleWish(event.currentTarget.dataset.id);
+    this.refreshWishes();
+  },
+
+  refreshWishes() {
+    const { view, savedOnly, result } = this.data;
+    this.setData({ latest: markSaved(reviews[0]), savedCount: reviews.filter((item) => wishlist.ids.has(item.id)).length });
+    if (view === 'today') {
+      if (savedOnly && this.drawWishes !== wishlist.ids) this.refreshDraw();
+      else this.setData({ result: markSaved(result) });
+    } else this.filterPosts();
+  },
 
   changeFilter(event) {
     const groupOnly = event.detail.value.length > 0;
@@ -99,13 +122,15 @@ Page({
   filterPosts() {
     const { view, category, query, groupOnly, sortBy, ascending } = this.data;
     let list = [];
+    if (view === 'search') list = reviews;
+    if (view === 'saved') list = reviews.filter((review) => wishlist.ids.has(review.id));
     if (view === 'university') list = dining.filter(({ region }) => region === UNIVERSITY);
     if (view === 'delivery') list = delivery;
     if (view === 'packaged') {
       const keys = new Set([category, ...categories.filter(({ parent }) => parent === category).map(({ id }) => id)]);
       list = reviews.filter((review) => keys.has(review.category));
     }
-    this.setData({ items: matching(list, query, groupOnly, sortOptions[sortBy].key, ascending) });
+    this.setData({ items: matching(list, query, groupOnly, sortOptions[sortBy].key, ascending).map(markSaved) });
   },
 
   viewReview(event) { openReview(event.currentTarget.dataset.id); },
@@ -114,7 +139,7 @@ Page({
 
   changeDraw(event) {
     const name = event.currentTarget.dataset.key;
-    this.setData({ [name]: name === 'includeExamples' ? event.detail.value.length > 0 : Number(event.detail.value) });
+    this.setData({ [name]: ['includeExamples', 'savedOnly'].includes(name) ? event.detail.value.length > 0 : Number(event.detail.value) });
     this.refreshDraw();
   },
 
@@ -126,8 +151,9 @@ Page({
   },
 
   refreshDraw() {
-    const { drawRegion, drawDelivery, groupOnly, includeExamples } = this.data;
-    const options = { delivery: drawDelivery, groupOnly, includeExamples };
+    const { drawRegion, drawDelivery, groupOnly, includeExamples, savedOnly } = this.data;
+    const options = { delivery: drawDelivery, groupOnly, includeExamples, savedIds: savedOnly ? wishlist.ids : undefined };
+    this.drawWishes = wishlist.ids;
     this.pool = getRestaurants(reviews, regionNames[drawRegion], options);
     clearTimeout(this.ribbonTimer);
     this.setData({ result: null, drawEmpty: !this.pool.length, drawStatus: drawHint(this.pool.length, options), confetti: [] });
@@ -136,7 +162,7 @@ Page({
   draw() {
     const result = drawRestaurant(this.pool, modes[this.data.drawMode]);
     clearTimeout(this.ribbonTimer);
-    this.setData({ result: result ? { ...result.review, count: result.count, score: result.rating.toFixed(1) } : null,
+    this.setData({ result: result ? { ...markSaved(result.review), count: result.count, score: result.rating.toFixed(1) } : null,
       drawEmpty: !result, confetti: [] }, () => {
       if (!result) return;
       this.setData({ confetti: particles });
@@ -223,6 +249,7 @@ Page({
 
   onShareAppMessage() {
     const { view, category } = this.data;
+    if (view === 'saved') return { title: '肥猪俱乐部', path: '/pages/home/index' };
     const query = view === 'packaged' ? `&category=${encodeURIComponent(category)}` : '';
     return { title: '肥猪俱乐部', path: `/pages/home/index?view=${view}${query}` };
   },

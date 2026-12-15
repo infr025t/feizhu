@@ -1,7 +1,7 @@
 import { bindCanvas } from './canvas.js';
 import { accountLabel } from '../shared/account.js';
 import { geographicGroups, locate, postsAt } from './atlas-data.js';
-import { distinctStores, filterKey, navigation, openReview, themeKey } from '../shared/model.js';
+import { distinctStores, filterKey, markSaved, navigation, openReview, syncWishes, themeKey, toggleWish } from '../shared/model.js';
 import { matching, sortOptions } from '../shared/review-list.js';
 
 const groups = geographicGroups();
@@ -23,6 +23,7 @@ Page({
   },
   onReady() { this.startCanvas(); },
   onShow() {
+    syncWishes();
     const dark = wx.getStorageSync(themeKey) === 'dark';
     this.setData({ dark, groupOnly: !!wx.getStorageSync(filterKey), account: accountLabel() });
     if (this.data.mode === 'map') this.map?.show(this.scene, dark);
@@ -111,6 +112,12 @@ Page({
     this.filter();
   },
   queryInput(event) { this.setData({ query: event.detail.value }); this.filter(); },
+  clearFilters() {
+    wx.setStorageSync(filterKey, false);
+    this.setData({ query: '', groupOnly: false });
+    this.filter();
+  },
+  toggleWish(event) { toggleWish(event.currentTarget.dataset.id); this.filter(); },
   changeFilter(event) {
     const groupOnly = event.detail.value.length > 0;
     wx.setStorageSync(filterKey, groupOnly);
@@ -122,7 +129,7 @@ Page({
   filter() {
     const { mode, sortBy, query, groupOnly, ascending } = this.data;
     const items = mode === 'map' && !this.selected ? [] : matching(postsAt(this.selected), query, groupOnly, sortOptions[sortBy].key, ascending);
-    this.setData({ items });
+    this.setData({ items: items.map(markSaved) });
   },
   viewReview(event) { openReview(event.currentTarget.dataset.id); },
   onShareAppMessage() { return { title: '其他地区 · 肥猪俱乐部', path: '/atlas/index' }; },

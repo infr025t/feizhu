@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getRestaurants, drawRestaurant } from '../docs/draw.js';
-import { matching } from '../docs/review-list.js';
+import { createWishlist, matching, withCategories } from '../docs/review-list.js';
 import { submissionDraft, prepareSubmission, parseSubmission } from '../docs/submissions.js';
 import { reviewImagePaths } from '../docs/review-photos.js';
 
@@ -45,6 +45,41 @@ test('搜索兼容全角字符和多个关键词，排序保留筛选且不改�
   assert.deepEqual(matching(posts, '', false, 'rating', true), [posts[1], local, posts[2]]);
   assert.deepEqual(matching(posts, '', false, 'published'), [posts[2], local, posts[1]]);
   assert.equal(posts[0], local);
+});
+
+test('全站搜索可组合食品父子栏目、配送方式和评价正文，不改动原稿', () => {
+  const catalog = withCategories(data, [{ id: 'root', name: '饮品' }, { id: 'drink', parent: 'root', name: '饮料' }]);
+  assert.deepEqual(matching(catalog, '饮品 饮料 茶', false), [catalog[4]]);
+  assert.deepEqual(matching(catalog, '大学城外卖 仅外卖 好吃', false), [catalog[3]]);
+  assert.deepEqual(matching(catalog, '群管理 三亚 堂食', false), [catalog[5]]);
+  assert.equal(data[4].categoryLabel, undefined);
+});
+
+test('想吃清单支持多次进入和跨页更新，写入失败不显示已保存', () => {
+  let stored = ['a', 'a', false, '', null];
+  const list = createWishlist(() => stored, (next) => { stored = next; });
+  assert.deepEqual([...list.sync()], ['a']);
+  assert.equal(list.toggle('a'), false);
+  assert.deepEqual(stored, []);
+  stored = ['b'];
+  assert.equal(list.toggle('a'), true);
+  assert.deepEqual(stored, ['b', 'a']);
+  const previous = list.ids;
+  assert.equal(list.sync(), previous);
+  const blocked = createWishlist(() => stored, () => { throw new Error('quota'); });
+  assert.throws(() => blocked.toggle('c'), /quota/);
+  assert.equal(blocked.ids.has('c'), false);
+  assert.equal(blocked.ids.has('a'), true);
+});
+
+test('只抽想吃按评价 ID 限定，同店合并后再按堂食、外卖与示例条件选店', () => {
+  const tagged = data.map((post, i) => ({ ...post, id: String(i) }));
+  const options = { savedIds: new Set(['0', '1', '2', '3', '4', 'removed']) };
+  assert.deepEqual(getRestaurants(tagged, '大学城', options), [{ review: tagged[0], rating: 7, count: 2 }]);
+  assert.deepEqual(getRestaurants(tagged, '大学城', { ...options, delivery: true }).map(({ rating }) => rating), [6, 9]);
+  assert.equal(getRestaurants(tagged, '大学城', { ...options, groupOnly: true })[0].rating, 6);
+  assert.equal(getRestaurants(tagged, '大学城', { savedIds: new Set() }).length, 0);
+  assert.equal(getRestaurants(tagged, '大学城', { ...options, includeExamples: true }).length, 2);
 });
 
 test('草稿保留不完整文本和稳定栏目 ID，不保留无关字段', () => {

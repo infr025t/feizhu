@@ -1,5 +1,5 @@
-import { UNIVERSITY, drawRestaurant, drawHint, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261212-2';
-import { matching, sortOptions as postSortOptions } from './review-list.js?v=20261212-2';
+import { UNIVERSITY, drawRestaurant, drawHint, getRestaurants, celebrate, restaurantKey } from './draw.js?v=20261215-1';
+import { createWishlist, matching, sortOptions as postSortOptions, wishlistKey, withCategories } from './review-list.js?v=20261215-1';
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
@@ -24,6 +24,8 @@ const page = view ? `./?view=${view}` : './';
 const navigation = document.querySelectorAll('.nav a');
 const postDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
 const titles = {
+  search: '全部评价',
+  saved: '想吃清单',
   university: '大学城评价',
   regions: '其他地区',
   packaged: '预包装食品',
@@ -87,6 +89,58 @@ function element(tag, className, value) {
   return node;
 }
 
+const wishlist = createWishlist(
+  () => JSON.parse(localStorage.getItem(wishlistKey) || '[]'),
+  (ids) => localStorage.setItem(wishlistKey, JSON.stringify(ids)),
+);
+const toast = element('div', 'wish-toast');
+toast.setAttribute('role', 'status');
+document.body.append(toast);
+let toastTimer;
+function notify(message) {
+  toast.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.textContent = ''; }, 2200);
+}
+
+function paintWish(button) {
+  const saved = wishlist.ids.has(button.dataset.wish);
+  button.setAttribute('aria-pressed', String(saved));
+  button.title = saved ? '从想吃清单移除' : '加入想吃清单';
+  button.lastElementChild.textContent = saved ? '已加入' : '想吃';
+}
+
+function updateWishes() {
+  document.querySelectorAll('[data-wish]').forEach(paintWish);
+  document.dispatchEvent(new Event('feizhu-wishes'));
+}
+
+function syncWishes() {
+  const previous = wishlist.ids;
+  try { wishlist.sync(); } catch { return; }
+  if (previous !== wishlist.ids) updateWishes();
+}
+syncWishes();
+window.addEventListener('storage', ({ key }) => { if (!key || key === wishlistKey) syncWishes(); });
+window.addEventListener('pageshow', syncWishes);
+
+function wishButton(review) {
+  const button = element('button', 'wish-button');
+  button.type = 'button';
+  button.dataset.wish = review.id;
+  button.setAttribute('aria-label', `想吃，${review.restaurant}`);
+  button.append(element('span', 'wish-icon'), element('span'));
+  paintWish(button);
+  button.addEventListener('click', () => {
+    let saved;
+    try { saved = wishlist.toggle(review.id); }
+    catch { notify('无法保存想吃清单，请检查浏览器存储权限。'); return; }
+    updateWishes();
+    notify(saved ? '已加入本机想吃清单' : '已移出想吃清单');
+  });
+  return button;
+}
+
 function versionedAsset(relativePath) {
   const asset = new URL(relativePath, import.meta.url);
   asset.search = new URL(import.meta.url).search;
@@ -126,6 +180,11 @@ function reviewLink(review, label, className, delivery = view === 'delivery') {
   const link = element('a', className, label);
   const source = delivery ? 'view=delivery&' : '';
   link.href = `./?${source}review=${encodeURIComponent(review.id)}`;
+  link.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openDetail(link, review);
+  });
   return link;
 }
 
@@ -159,8 +218,7 @@ function reviewPhoto(path, description, detail = false) {
 }
 
 function reviewCard(review, { textOnly = false, detail = false, showDate = false } = {}) {
-  const card = detail ? element('article', 'review detail') : reviewLink(review, undefined, 'review review-card-link');
-  if (!detail) card.setAttribute('aria-label', `查看完整评价，${review.restaurant}`);
+  const card = element('article', detail ? 'review detail' : 'review review-card-link');
   const headline = element('div', 'review-head');
   const meta = element('div', 'review-location');
   const pin = element('span', 'pin');
@@ -168,8 +226,11 @@ function reviewCard(review, { textOnly = false, detail = false, showDate = false
   if (review.groupManaged === true) meta.append(element('span', 'group-author', '群管理编写'));
   const service = diningService(review);
   if (service) meta.append(element('span', 'delivery-tag', diningServiceLabels[service]));
+  if (review.categoryLabel) meta.append(element('span', 'delivery-tag', review.categoryLabel));
   const location = review.location || (service === 'delivery' ? '黎安大学城配送' : '预包装食品');
-  meta.append(pin, element('span', '', location));
+  const place = element('span', 'review-place');
+  place.append(pin, element('span', '', location));
+  meta.append(place);
   if (review.example) meta.append(element('span', 'sample', '示例评价'));
   if (showDate) {
     const date = element('time', 'review-date', postDate.format(new Date(review.createdAt)));
@@ -179,11 +240,19 @@ function reviewCard(review, { textOnly = false, detail = false, showDate = false
   headline.append(meta, element(detail ? 'h1' : 'h2', 'restaurant', review.restaurant));
   const copy = element('div', 'review-copy');
   copy.append(element('p', detail ? 'full-text' : 'preview-text', review.body));
-  if (!detail) copy.append(element('span', 'text-link', '查看完整评价'));
 
   const photos = textOnly ? [] : reviewImagePaths(review);
   if (!detail && !textOnly) card.append(reviewPhoto(photos[0], `${review.restaurant}的评价配图`));
-  card.append(headline, ratingBox(review.rating), copy);
+  const score = ratingBox(review.rating);
+  if (detail) score.append(wishButton(review));
+  card.append(headline, score, copy);
+  if (!detail) {
+    const actions = element('div', 'review-actions');
+    const link = reviewLink(review, '查看完整评价', 'text-link');
+    link.setAttribute('aria-label', `查看完整评价，${review.restaurant}`);
+    actions.append(link, wishButton(review));
+    card.append(actions);
+  }
   if (detail) {
     const gallery = element('div', 'review-gallery');
     const paths = photos.length ? photos : [null];
@@ -214,7 +283,15 @@ async function home() {
       <div class="frame hero-content">
         <span class="spark spark-left" aria-hidden="true"></span><span class="spark spark-right" aria-hidden="true"></span>
         <h1>肥猪俱乐部<span lang="en">webpage</span></h1>
-        <p>记录黎安大学城周边的餐厅，分享平时吃到的好味道。</p>
+        <p>查黎安大学城周边的餐厅、外卖和食品评价，<span>拿不定主意就抽一家。</span></p>
+        <div class="home-discover">
+          <form role="search" action="./" method="get">
+            <input type="hidden" name="view" value="search">
+            <input type="search" name="q" aria-label="搜索全部评价" maxlength="100" placeholder="搜店名、地点或食品">
+            <button type="submit">搜索</button>
+          </form>
+          <a href="./?view=saved"><span class="wish-icon"></span>想吃清单<span class="wish-total"></span></a>
+        </div>
       </div>
     </section>
     <div class="frame home-grid">
@@ -233,7 +310,12 @@ async function home() {
     </div>`;
   const latest = document.querySelector('#latest-review');
   try {
-    const [review] = await getReviews();
+    const reviews = await getReviews();
+    const [review] = reviews;
+    const count = document.querySelector('.wish-total');
+    function showCount() { count.textContent = reviews.filter((item) => wishlist.ids.has(item.id)).length; }
+    document.addEventListener('feizhu-wishes', showCount);
+    showCount();
     if (review) latest.replaceChildren(reviewCard(review, { textOnly: true }));
     else notice(latest, '还没有发布评价。');
   } catch {
@@ -349,7 +431,7 @@ function postSortControl(ordering, updatePosts, all) {
   return control;
 }
 
-function renderPostFeed(container, title, entries, { all = false, close, packaged = false, searchLabel, emptyMessage } = {}) {
+function renderPostFeed(container, title, entries, { all = false, close, packaged = false, searchLabel, emptyMessage, saved = false, query = '' } = {}) {
   const header = element('div', 'post-feed-header');
   const heading = element('h2', '', title);
   heading.tabIndex = -1;
@@ -360,7 +442,8 @@ function renderPostFeed(container, title, entries, { all = false, close, package
   const label = element('label', 'post-search', searchLabel ?? defaultLabel);
   const input = element('input');
   input.type = 'search';
-  input.placeholder = packaged ? '食品名称或评价内容' : '餐厅、地点或评价内容';
+  input.value = query;
+  input.placeholder = packaged ? '食品名称或评价内容' : view === 'search' || saved ? '店名、地点、食品栏目或评价内容' : '餐厅、地点或评价内容';
   label.append(input);
   tools.append(label, managedFilter(updatePosts));
   const status = element('span', 'post-count');
@@ -371,10 +454,27 @@ function renderPostFeed(container, title, entries, { all = false, close, package
   const noPosts = emptyMessage ?? (packaged ? '该栏目还没有发布评价。' : all ? '还没有发布评价。' : '该地区还没有发布评价。');
 
   function updatePosts() {
-    const matches = matching(entries, input.value, groupManagedOnly, ordering.key, ordering.ascending);
+    const available = saved ? entries.filter((item) => wishlist.ids.has(item.id)) : entries;
+    const matches = matching(available, input.value, groupManagedOnly, ordering.key, ordering.ascending);
     status.textContent = `${matches.length} 篇`;
     if (matches.length) posts.replaceChildren(...matches.map((review) => reviewCard(review, { showDate: true })));
-    else notice(posts, input.value.trim() || groupManagedOnly ? '未找到符合条件的帖子。' : noPosts);
+    else if (saved && !available.length) {
+      const browse = element('a', 'text-link', '去浏览全部评价');
+      browse.href = './?view=search';
+      notice(posts, '还没加入想吃的。看到喜欢的评价，点一下「想吃」就能存到这里。');
+      posts.firstChild.append(' ', browse);
+    } else if (input.value.trim() || groupManagedOnly) {
+      const reset = element('button', 'reset-filters', '清除搜索和筛选');
+      reset.type = 'button';
+      reset.addEventListener('click', () => {
+        input.value = '';
+        if (groupManagedOnly) tools.querySelector('.post-managed input').click();
+        else updatePosts();
+        input.focus();
+      });
+      notice(posts, '没有符合条件的评价。');
+      posts.firstChild.append(reset);
+    } else notice(posts, noPosts);
   }
 
   if (close) {
@@ -384,9 +484,33 @@ function renderPostFeed(container, title, entries, { all = false, close, package
     header.append(dismiss);
   }
   header.append(postSortControl(ordering, updatePosts, all));
+  if (saved) document.addEventListener('feizhu-wishes', updatePosts);
   input.addEventListener('input', updatePosts);
-  container.replaceChildren(header, tools, status, posts);
+  container.replaceChildren(header, tools, posts);
   updatePosts();
+}
+
+async function discover() {
+  const saved = view === 'saved';
+  const section = subpage(titles[view], saved ? '仅保存在本机浏览器，点「已加入」可移除。' : '查找餐厅、大学城外卖和预包装食品。');
+  const feed = element('div');
+  const tabs = element('nav', 'food-tabs discovery-tabs');
+  tabs.setAttribute('aria-label', '评价范围');
+  for (const key of ['search', 'saved']) {
+    const link = element('a', '', titles[key]);
+    link.href = './?view=' + key;
+    if (view === key) link.setAttribute('aria-current', 'page');
+    tabs.append(link);
+  }
+  section.append(tabs, feed);
+  notice(feed, '正在加载评价…');
+  try {
+    const [reviews, categories] = await Promise.all([getReviews(), getJson(reviewStoreURL(categoriesPath)).catch(() => [])]);
+    renderPostFeed(feed, saved ? '已加入' : '搜索结果', withCategories(reviews, categories), {
+      saved, all: !saved, query: (params.get('q') || '').slice(0, 100),
+      searchLabel: saved ? '搜索想吃清单' : '搜索全部评价',
+    });
+  } catch { notice(feed, '暂时无法读取评价，请刷新页面重试。'); }
 }
 
 async function regionsPage() {
@@ -441,7 +565,7 @@ async function packagedPage() {
     const ids = new Set([current.id, ...categories.filter(({ parent }) => parent === current.id).map(({ id }) => id)]);
     const feed = element('div', 'posts-region');
     content.append(feed);
-    renderPostFeed(feed, current.name, reviews.filter(({ category }) => ids.has(category)), { packaged: true });
+    renderPostFeed(feed, current.name, withCategories(reviews.filter(({ category }) => ids.has(category)), categories), { packaged: true });
   } catch {
     notice(content, '暂时无法读取食品栏目，请刷新页面重试。');
   }
@@ -595,6 +719,45 @@ async function submissionPage() {
   } catch { status.textContent = '读取地区或栏目失败，请刷新后重试。'; }
 }
 
+// Keep the original list and map mounted, so Back also restores filters, zoom and scroll.
+let activeDetail;
+function openDetail(link, review) {
+  activeDetail = { link, review, scroll: window.scrollY, source: location.href, title: document.title };
+  history.pushState({ review: review.id }, '', link.href);
+  showDetail();
+}
+
+function showDetail() {
+  const { review, source } = activeDetail;
+  const section = element('section', 'frame subpage review-page');
+  const back = element('a', 'text-link back-link', '← 返回' + (titles[view] || '首页'));
+  back.href = source;
+  back.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.back();
+  });
+  section.append(back, reviewCard(review, { detail: true, showDate: true }));
+  document.title = `${review.restaurant} · 肥猪俱乐部`;
+  main.classList.add('reading');
+  main.append(section);
+  window.scrollTo(0, 0);
+  back.focus({ preventScroll: true });
+}
+
+window.addEventListener('popstate', ({ state }) => {
+  if (!activeDetail) return;
+  if (state?.review === activeDetail.review.id) {
+    if (!main.classList.contains('reading')) showDetail();
+  } else if (main.classList.contains('reading')) {
+    main.querySelector('.review-page').remove();
+    main.classList.remove('reading');
+    document.title = activeDetail.title;
+    window.scrollTo(0, activeDetail.scroll);
+    if (activeDetail.link.isConnected) activeDetail.link.focus({ preventScroll: true });
+  }
+});
+
 async function detail() {
   const section = element('section', 'frame subpage review-page');
   const content = element('div');
@@ -610,7 +773,7 @@ async function detail() {
     const link = element('a', 'text-link back-link', fromDelivery ? '返回大学城外卖' : review.category ? '返回预包装食品' : review.region === UNIVERSITY ? '返回大学城评价' : '返回其他地区');
     link.href = fromDelivery ? './?view=delivery' : review.category ? packagedURL(review.category) : review.region === UNIVERSITY ? './?view=university' : './?view=regions';
     section.prepend(link);
-    content.replaceChildren(reviewCard(review, { detail: true }));
+    content.replaceChildren(reviewCard(review, { detail: true, showDate: true }));
   } catch {
     notice(content, '暂时无法读取评价，请刷新页面重试。');
   }
@@ -668,13 +831,16 @@ async function today() {
           <option value="strong">按评分强加权（100%）</option>
         </select></label>
       </div>
-      <div class="draw-options"><label><input type="checkbox" name="examples">包含示例店</label></div>
+      <div class="draw-options">
+        <label><input type="checkbox" name="saved">只抽想吃</label>
+        <label><input type="checkbox" name="examples">包含示例店</label>
+      </div>
       <p class="draw-count" role="status">正在读取餐厅…</p>
       <button class="primary-button" type="submit" disabled><span class="dice" aria-hidden="true"></span><span>抽取</span></button>
     </form>
     <div class="draw-result" aria-live="polite" aria-atomic="true"></div>`;
   const form = panel.querySelector('form');
-  const { region, mode, examples } = form.elements;
+  const { region, mode, examples, saved } = form.elements;
   const scopes = form.querySelectorAll('[data-scope]');
   const count = form.querySelector('.draw-count');
   const button = form.querySelector('[type="submit"]');
@@ -689,12 +855,17 @@ async function today() {
     region.disabled = false;
     for (const scope of scopes) scope.disabled = false;
     function refresh() {
-      const options = { delivery, groupOnly: groupManagedOnly, includeExamples: examples.checked };
+      const options = { delivery, groupOnly: groupManagedOnly, includeExamples: examples.checked, savedIds: saved.checked ? wishlist.ids : undefined };
       pool = getRestaurants(reviews, region.value, options);
       result.replaceChildren();
       button.disabled = !pool.length;
       buttonLabel.textContent = '抽取';
       count.textContent = drawHint(pool.length, options);
+      if (!pool.length && saved.checked) {
+        const browse = element('a', 'text-link', '去看想吃清单');
+        browse.href = './?view=saved';
+        count.append(' ', browse);
+      }
     }
     for (const scope of scopes) scope.addEventListener('click', () => {
       const next = scope.dataset.scope === 'delivery';
@@ -707,7 +878,8 @@ async function today() {
       refresh();
     });
     form.querySelector('.draw-options').prepend(managedFilter(refresh));
-    for (const input of [region, mode, examples]) input.addEventListener('change', refresh);
+    for (const input of [region, mode, examples, saved]) input.addEventListener('change', refresh);
+    document.addEventListener('feizhu-wishes', () => { if (saved.checked) refresh(); });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const picked = drawRestaurant(pool, mode.value);
@@ -719,7 +891,9 @@ async function today() {
       meta.append(element('span', 'delivery-tag', diningServiceLabels[diningService(picked.review)]));
       card.append(meta, element('h2', '', picked.review.restaurant));
       if (picked.count > 1) card.append(element('small', '', `${picked.count} 篇评价的平均分`));
-      card.append(ratingBox(picked.rating), reviewLink(picked.review, '查看评价', 'text-link', delivery));
+      const actions = element('div', 'review-actions');
+      actions.append(reviewLink(picked.review, '查看评价', 'text-link', delivery), wishButton(picked.review));
+      card.append(ratingBox(picked.rating), actions);
       result.replaceChildren(card);
       buttonLabel.textContent = '再抽一次';
       celebrate();
@@ -731,6 +905,7 @@ async function today() {
 }
 
 if (reviewId !== null) detail();
+else if (view === 'search' || view === 'saved') discover();
 else if (view === 'university') universityListings();
 else if (view === 'regions') regionsPage();
 else if (view === 'packaged') packagedPage();
