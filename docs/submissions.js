@@ -20,7 +20,7 @@ export function submissionDraft(input) {
 }
 const fields = { kind: '类型', restaurant: '名称', region: '地区', category: '食品栏目', location: '说明地点', rating: '评分' };
 
-function normalize(input) {
+export function normalizeSubmission(input) {
   const clean = (name) => typeof input[name] === 'string' ? input[name].trim() : '';
   const kind = clean('kind');
   const restaurant = clean('restaurant');
@@ -42,7 +42,7 @@ function normalize(input) {
 }
 
 export function prepareSubmission(input) {
-  const review = normalize(input);
+  const review = normalizeSubmission(input);
   const lines = [marker, ...Object.entries(fields).map(([key, label]) => `${label}：${key === 'kind' ? submissionKinds[review.kind] : review[key]}`)];
   const body = `${lines.join('\n')}\n\n---\n\n${review.body}`;
   const blankUrl = `${issuePage(reviewRepository)}/new?title=${encodeURIComponent(`${prefix} ${review.restaurant}`)}`;
@@ -60,7 +60,7 @@ export function parseSubmission(issue, repository = reviewRepository) {
     const input = Object.fromEntries(Object.entries(fields).map(([key, label]) => [key, rows.find((row) => row.startsWith(`${label}：`))?.slice(label.length + 1)]));
     input.kind = Object.keys(submissionKinds).find((kind) => submissionKinds[kind] === input.kind);
     input.body = body.slice(split + '\n\n---\n\n'.length);
-    try { review = normalize(input); } catch { /* The reviewer can read and enter the original manually. */ }
+    try { review = normalizeSubmission(input); } catch { /* The reviewer can read and enter the original manually. */ }
   }
   const key = repository === legacyRepository ? String(issue.number) : `reviews:${issue.number}`;
   return { key, repository, number: issue.number, url: `${issuePage(repository)}/${issue.number}`, author: issue.user?.login ?? '', title: issue.title, review };

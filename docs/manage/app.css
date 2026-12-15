@@ -55,6 +55,14 @@ textarea { resize: vertical; }
 .manager-heading a { font-size: .86rem; }
 .add-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1.35rem; }
 .add-actions button { flex: 1 1 auto; }
+#group-import .meta, #group-review-note { margin-bottom: .9rem; line-height: 1.65; }
+#group-review-note { background: var(--mint); padding: .75rem; border-radius: .65rem; color: var(--pine); }
+#group-text { line-height: 1.55; }
+@media (max-width: 35rem) {
+  .add-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .add-actions button { padding-inline: .3rem; font-size: .9rem; }
+  #open-inbox { grid-column: 1 / -1; }
+}
 .list-toolbar { margin-top: .65rem; gap: .5rem; color: var(--muted); font-size: .85rem; }
 #commit-link { font-size: .85rem; }
 #records { display: grid; gap: .65rem; list-style: none; margin: .8rem 0 0; padding: 0; }

@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: https://infr025t.github.io/feizhu_reviews/; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>肥猪俱乐部管理端</title>
-  <link rel="stylesheet" href="./app.css?v=7">
+  <link rel="stylesheet" href="./app.css?v=8">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
-  <script type="module" src="./app.js?v=11"></script>
+  <script type="module" src="./app.js?v=12"></script>
 </head>
 <body>
   <header class="bar">
@@ -48,7 +48,8 @@
       </div>
       <div class="add-actions">
         <button class="primary" id="new-review" type="button">＋ 新增评价</button>
-        <button class="flat" id="open-inbox" type="button">审核投稿</button>
+        <button class="flat" id="open-group-import" type="button">导入群投稿</button>
+        <button class="flat" id="open-inbox" type="button">审核 GitHub 投稿</button>
         <button class="flat" id="new-region" type="button">＋ 新增地区</button>
         <button class="flat" id="new-category" type="button">＋ 新增食品栏目</button>
       </div>
@@ -63,6 +64,21 @@
     </section>
   </main>
 
+  <dialog id="group-import" aria-labelledby="group-title">
+    <form id="group-import-form">
+      <h2 id="group-title">导入群投稿</h2>
+      <p class="meta">粘贴群友从网页生成的整段文字。下一步可以修改内容、添加配图，确认发布前不会写入仓库。</p>
+      <label>群投稿原文
+        <textarea id="group-text" rows="9" required autofocus autocomplete="off" spellcheck="false" placeholder="【肥猪俱乐部投稿】"></textarea>
+      </label>
+      <p class="error" role="alert" id="group-error"></p>
+      <div class="dialog-actions">
+        <button class="flat" type="button" data-close>取消</button>
+        <button class="primary" type="submit">核对稿件</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="review-editor" aria-labelledby="review-title">
     <form id="review-form">
       <div class="review-toolbar">
@@ -74,6 +90,7 @@
         <input name="image" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
       <p class="error" id="photo-warning" role="alert"></p>
+      <p class="meta" id="group-review-note" hidden>这是群友来稿。请核对正文与配图，删除个人信息。只有群管理本人编写的评价才勾选「群管理编写」。</p>
       <ul id="photo-previews" class="photo-previews" aria-label="配图预览" hidden></ul>
       <div class="fields">
         <label class="wide">评价类型<select name="kind"><option value="dining">仅堂食</option><option value="delivery">仅外卖（配送至大学城）</option><option value="both">堂食＋外卖（配送至大学城）</option><option value="packaged">预包装食品</option></select></label>
@@ -92,7 +109,7 @@
   </dialog>
 
   <dialog id="inbox" aria-labelledby="inbox-title">
-    <h2 id="inbox-title">待审核投稿</h2>
+    <h2 id="inbox-title">待审核的 GitHub 投稿</h2>
     <p id="inbox-status" class="meta" role="status"></p>
     <ul id="inbox-list" class="inbox-list"></ul>
     <div class="dialog-actions"><button class="flat" type="button" data-close>关闭</button><button class="flat" type="button" id="reload-inbox">刷新投稿</button></div>
