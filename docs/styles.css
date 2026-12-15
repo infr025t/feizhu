@@ -189,7 +189,7 @@ p, h1, h2 { margin: 0; }
 .submission-methods { display: flex; gap: .25rem; padding: .3rem; border-radius: 1.65rem; background: var(--soft); }
 .submission-methods button { flex: 1; font-weight: 750; font-size: clamp(.84rem, 3.6vw, 1rem); min-height: 2.65rem; padding-inline: .4rem; color: var(--muted); border: none; border-radius: inherit; background: transparent; cursor: pointer; }
 .submission-methods button[aria-pressed=true] { background: var(--card); color: var(--accent-deep); box-shadow: 0 2px 6px #30251020; }
-.submission-methods:has([data-method=guest]) button { padding-inline: .12rem; flex: 1 0 auto; font-size: clamp(.75rem, 3.5vw, .96rem); }
+.submission-methods:has([data-method=guest]:not([hidden])) button { padding-inline: .12rem; flex: 1 0 auto; font-size: clamp(.75rem, 3.5vw, .96rem); }
 .submission-panel .guest-check label { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; line-height: 1.55; cursor: pointer; }
 .submission-panel .guest-check input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex: none; accent-color: var(--accent-deep); }
 .guest-widget:not(:empty) { margin-top: .75rem; }

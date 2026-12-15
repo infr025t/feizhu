@@ -37,14 +37,17 @@ async function readPayload(request) {
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/submit') return reply(404);
     if (request.headers.get('Origin') !== origin) return reply(403);
+    const { pathname } = new URL(request.url);
+    const ready = Boolean(env.ISSUE_TOKEN?.trim() && env.TURNSTILE_SECRET?.trim() && env.SUBMISSION_LIMIT);
+    if (pathname === '/status' && request.method === 'GET') return reply(200, { ready });
+    if (pathname !== '/submit') return reply(404);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return reply(405);
     if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415);
     if (Number(request.headers.get('Content-Length')) > maxBytes) return reply(413);
     const ip = request.headers.get('CF-Connecting-IP');
-    if (!ip || !env.ISSUE_TOKEN || !env.TURNSTILE_SECRET || !env.SUBMISSION_LIMIT) return reply(503);
+    if (!ip || !ready) return reply(503);
 
     try {
       if (!(await env.SUBMISSION_LIMIT.limit({ key: ip })).success) return reply(429);

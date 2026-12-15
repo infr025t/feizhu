@@ -3,8 +3,19 @@ import { reviewRepository } from './review-store.js?v=1';
 
 // Only the public Worker URL and Turnstile site key belong here. See worker/README.md.
 const endpoint = 'https://feizhu-submit.378550978.workers.dev/submit';
-const sitekey = '';
-export const guestEnabled = /^https:\/\/[a-z0-9.-]+\/submit$/.test(endpoint) && !!sitekey;
+const sitekey = '0x4AAAAAAGxM1S67fQWVCiK9';
+const guestEnabled = /^https:\/\/[a-z0-9.-]+\/submit$/.test(endpoint) && !!sitekey;
+
+export async function guestAvailable() {
+  if (!guestEnabled) return false;
+  try {
+    const response = await fetch(new URL('/status', endpoint), {
+      credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      cache: 'no-store', signal: AbortSignal.timeout(4500),
+    });
+    return response.ok && (await response.json()).ready === true;
+  } catch { return false; }
+}
 
 let loading;
 function loadWidget() {

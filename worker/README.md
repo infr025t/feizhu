@@ -6,21 +6,30 @@
 
 ## 1. 准备单独的 GitHub 令牌
 
-打开 [Fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new?name=feizhu-submit&target_name=infr025t&issues=write&expires_in=90)，核对名称和到期时间。按下表选择，生成后保存在自己的密码管理器中。
+打开 [GitHub 的专用令牌创建页](https://github.com/settings/personal-access-tokens/new?name=feizhu-submit&target_name=infr025t&issues=write&expires_in=90)，名称预填为 `feizhu-submit`，有效期预填为 90 天。按下表核对，点「生成令牌」后保存在自己的密码管理器中。
 
 | 设置项 | 选择 |
 | --- | --- |
-| Resource owner | `infr025t` |
-| Repository access | Only select repositories → `feizhu_reviews` |
-| Repository permissions → Issues | Read and write |
-| Metadata | 保留自动授予的只读权限 |
-| 其他权限 | 全部保持 No access，包括 Contents、Actions 和 Administration |
+| 资源所有者（Resource owner） | `infr025t` |
+| 仓库访问权限（Repository access） | 仅选择指定仓库（Only select repositories），只选 `feizhu_reviews` |
+| 仓库权限 → 议题（Issues） | 读取和写入（Read and write） |
+| 元数据（Metadata） | 保留自动授予的只读权限 |
+| 其他权限 | 全部保持无访问权限，包括仓库内容、自动化和管理权限 |
 
 这个权限也能改动目标仓库的其他 Issue。仅将专用令牌放进下一步的 Worker Secret，不复用管理端令牌，不在聊天里发送，也不要放在网页、仓库、命令参数、截图或构建产物中。参阅 [GitHub 创建 Issue 所需权限](https://docs.github.com/en/rest/issues/issues#create-an-issue) 和 [凭据保管说明](https://docs.github.com/en/rest/authentication/keeping-your-api-credentials-secure)。
 
 ## 2. 配置人机验证与投稿接口
 
-主站的 `feizhu-submit` 服务已部署。首次配置时只需创建 Turnstile 小组件，并在 [Workers 控制台](https://dash.cloudflare.com/?to=/:account/workers-and-pages) 打开 `feizhu-submit` → Settings → Variables and Secrets → Add。类型都选 Secret，添加 `TURNSTILE_SECRET` 和 `ISSUE_TOKEN` 后点 Deploy 保存。继续第 3 节填写站点公钥即可，无需再次运行部署命令。
+主站的 `feizhu-submit` 已部署，网页已填好站点公钥。打开 [Cloudflare 项目列表](https://dash.cloudflare.com/?to=/:account/workers-and-pages)，点 `feizhu-submit` →「设置」→「变量和机密」（Variables and Secrets）→「添加」。两项的类型都选「机密」（Secret），名称请原样复制。
+
+| 名称 | 值 |
+| --- | --- |
+| `TURNSTILE_SECRET` | [人机验证小组件](https://dash.cloudflare.com/?to=/:account/turnstile)中与站点公钥配套的机密密钥（Secret Key） |
+| `ISSUE_TOKEN` | 第 1 步生成的 GitHub 投稿专用令牌 |
+
+点「部署」保存，刷新[在线投稿](https://infr025t.github.io/feizhu/?view=submit)即可。主站无需再执行下面的命令。打开投稿页时，网页会查询服务是否配置齐全。若缺少密钥或无法连接，仍可使用 QQ 群及 GitHub 投稿。配置齐全只说明两项值已填写，密钥本身是否有效需要在真实投稿时验证。
+
+### 仅在迁移账号或更换小组件时使用
 
 1. 登录 [Cloudflare](https://dash.cloudflare.com/)，选择 Workers Free。个人项目可用 [workers.dev 默认地址](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)，无需购买域名。先确认账户已设置 workers.dev 子域名。
 2. 在 [Turnstile 控制台](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) 新建 Managed 小组件。主机名填 `infr025t.github.io`，不要加路径。当前代码使用标准全球端点，对应 Rest of World。记下公开的 **Site Key** 和私密的 **Secret Key**。中国境内专用端点使用[另一套企业配置](https://developers.cloudflare.com/turnstile/get-started/turnstile-in-china/)，不能混用。建议先在校园网和手机流量下检查默认地址与验证组件的可用性，保留 QQ 渠道。
@@ -35,7 +44,7 @@ npx --yes wrangler@4 secret put ISSUE_TOKEN
 
 等命令提示输入后，再分别粘贴 Turnstile 的 **Secret Key** 和第 1 步的 **GitHub 令牌**。也可在 Worker 的 Settings → Variables and Secrets 中添加同名的 [Secret](https://developers.cloudflare.com/workers/configuration/secrets/)。缺任一密钥，接口都不会代发。部署输出中的 `https://feizhu-submit.你的子域名.workers.dev` 是服务地址。
 
-## 3. 启用网页入口
+## 3. 更换投稿地址或站点公钥
 
 只需在 [guest-submission.js](../docs/guest-submission.js) 中设置两项公开信息。
 

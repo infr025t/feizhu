@@ -5,7 +5,7 @@ import { diningService, diningServiceLabels, isRegionalReview } from './dining-s
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
 import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261215-3';
 import { formatGroupSubmission } from './group-submission.js?v=20261215-3';
-import { guestEnabled, setupGuestSubmission } from './guest-submission.js?v=2';
+import { guestAvailable, setupGuestSubmission } from './guest-submission.js?v=3';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
@@ -607,7 +607,7 @@ async function submissionPage() {
   const panel = element('div', 'submission-panel');
   panel.innerHTML = `
     <div class="submission-methods" role="group" aria-label="投稿方式">
-      ${guestEnabled ? '<button type="button" data-method="guest">直接投稿</button>' : ''}
+      <button type="button" data-method="guest" hidden>直接投稿</button>
       <button type="button" data-method="qq">QQ 群投稿</button>
       <button type="button" data-method="github">GitHub 投稿</button>
     </div>
@@ -659,7 +659,9 @@ async function submissionPage() {
   const groupLink = copy.querySelector('#group-page');
   const draftButton = draftCopy.querySelector('button');
   const methodButtons = panel.querySelectorAll('[data-method]');
-  const guest = guestEnabled ? setupGuestSubmission(panel) : null;
+  const guestButton = panel.querySelector('[data-method=guest]');
+  let guest;
+  let methodChosen = false;
   let groupMode, guestMode;
   let catalog = [];
   const inMiniProgram = () => embeddedInWeChat || window.__wxjs_environment === 'miniprogram' || /\bminiProgram\b/i.test(navigator.userAgent);
@@ -680,14 +682,22 @@ async function submissionPage() {
     if (!send.disabled) status.textContent = '';
   }
   for (const button of methodButtons) button.addEventListener('click', () => {
+    methodChosen = true;
     chooseMethod(button.dataset.method);
     const url = new URL(location.href);
     url.searchParams.set('via', button.dataset.method);
     history.replaceState(history.state, '', url);
   });
   const requestedMethod = params.get('via');
-  const defaultMethod = inMiniProgram() ? 'github' : guestEnabled ? 'guest' : 'qq';
-  chooseMethod([...methodButtons].some(button => button.dataset.method === requestedMethod) ? requestedMethod : defaultMethod);
+  const explicitMethod = requestedMethod === 'qq' || requestedMethod === 'github';
+  chooseMethod(explicitMethod ? requestedMethod : inMiniProgram() ? 'github' : 'qq');
+  // A slow or unavailable gateway must not hold up the other submission methods.
+  guestAvailable().then(ready => {
+    if (!ready || !panel.isConnected) return;
+    guest = setupGuestSubmission(panel);
+    guestButton.hidden = false;
+    if (!methodChosen && !explicitMethod && !inMiniProgram()) chooseMethod('guest');
+  });
   inputs.kind.replaceChildren(...Object.entries(submissionKinds).map(([id, name]) => new Option(name, id)));
 
   function selectKind() {
@@ -714,6 +724,7 @@ async function submissionPage() {
   } catch { draftStatus.textContent = '无法读取本机草稿，请保留原稿。'; }
 
   function saveDraft() {
+    methodChosen = true;
     copy.hidden = true;
     if (!send.disabled) status.textContent = '';
     const values = Object.fromEntries(new FormData(form));
@@ -743,6 +754,7 @@ async function submissionPage() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (send.disabled) return;
+    methodChosen = true;
     copyStatus.textContent = '';
     try {
       const values = Object.fromEntries(new FormData(form));

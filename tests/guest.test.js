@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import gateway from '../worker/index.js';
+import { guestAvailable } from '../docs/guest-submission.js';
 import { parseSubmission, prepareGuestIssue } from '../docs/submissions.js';
 
 const review = {
@@ -21,6 +22,40 @@ function request(data = payload, { method = 'POST', url = endpoint, headers } = 
     body: method === 'POST' ? typeof data === 'string' ? data : JSON.stringify(data) : undefined,
   });
 }
+
+test('投稿状态只返回是否配置齐全，不请求上游或消耗投稿次数', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request'); });
+  const limit = t.mock.fn();
+  const readStatus = (headers = {}) => request(null, { url: 'https://example.test/status', method: 'GET', headers });
+  for (const missing of [{}, { ISSUE_TOKEN: '' }, { TURNSTILE_SECRET: '  ' }, { SUBMISSION_LIMIT: null }]) {
+    const response = await gateway.fetch(readStatus(), { ...env, SUBMISSION_LIMIT: { limit }, ...missing });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await response.json(), { ready: !Object.keys(missing).length });
+  }
+  assert.equal((await gateway.fetch(readStatus({ Origin: 'https://example.org' }), env)).status, 403);
+  assert.equal(network.mock.callCount(), 0);
+  assert.equal(limit.mock.callCount(), 0);
+});
+
+test('网页仅在服务明确就绪时显示直接投稿，遇到断网或异常响应时回退', async t => {
+  const network = t.mock.method(globalThis, 'fetch', async () => Response.json({ ready: true }));
+  assert.equal(await guestAvailable(), true);
+  const [url, options] = network.mock.calls[0].arguments;
+  assert.equal(url.pathname, '/status');
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.cache, 'no-store');
+  for (const reply of [
+    () => Response.json({ ready: false }),
+    () => Response.json({ ready: 'true' }),
+    () => Response.json({ ready: true }, { status: 503 }),
+    () => new Response('bad json'),
+    () => { throw new Error('offline'); },
+  ]) {
+    network.mock.mockImplementation(reply);
+    assert.equal(await guestAvailable(), false);
+  }
+});
 
 test('网页访客投稿可还原每种评价，保留原文，不授予管理员标签和配图权限', () => {
   for (const kind of ['delivery', 'dining', 'both', 'packaged']) {
