@@ -2,7 +2,7 @@ import { normalizeSubmission } from './submissions.js?v=20261215-3';
 import { reviewRepository } from './review-store.js?v=1';
 
 // Only the public Worker URL and Turnstile site key belong here. See worker/README.md.
-const endpoint = '';
+const endpoint = 'https://feizhu-submit.378550978.workers.dev/submit';
 const sitekey = '';
 export const guestEnabled = /^https:\/\/[a-z0-9.-]+\/submit$/.test(endpoint) && !!sitekey;
 

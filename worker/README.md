@@ -6,7 +6,7 @@
 
 ## 1. 准备单独的 GitHub 令牌
 
-打开 [Fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new)，设置名称和到期时间。按下表选择，生成后保存在自己的密码管理器中。
+打开 [Fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new?name=feizhu-submit&target_name=infr025t&issues=write&expires_in=90)，核对名称和到期时间。按下表选择，生成后保存在自己的密码管理器中。
 
 | 设置项 | 选择 |
 | --- | --- |
@@ -20,12 +20,14 @@
 
 ## 2. 配置人机验证与投稿接口
 
+主站的 `feizhu-submit` 服务已部署。首次配置时只需创建 Turnstile 小组件，并在 [Workers 控制台](https://dash.cloudflare.com/?to=/:account/workers-and-pages) 打开 `feizhu-submit` → Settings → Variables and Secrets → Add。类型都选 Secret，添加 `TURNSTILE_SECRET` 和 `ISSUE_TOKEN` 后点 Deploy 保存。继续第 3 节填写站点公钥即可，无需再次运行部署命令。
+
 1. 登录 [Cloudflare](https://dash.cloudflare.com/)，选择 Workers Free。个人项目可用 [workers.dev 默认地址](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)，无需购买域名。先确认账户已设置 workers.dev 子域名。
 2. 在 [Turnstile 控制台](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) 新建 Managed 小组件。主机名填 `infr025t.github.io`，不要加路径。当前代码使用标准全球端点，对应 Rest of World。记下公开的 **Site Key** 和私密的 **Secret Key**。中国境内专用端点使用[另一套企业配置](https://developers.cloudflare.com/turnstile/get-started/turnstile-in-china/)，不能混用。建议先在校园网和手机流量下检查默认地址与验证组件的可用性，保留 QQ 渠道。
-3. 在项目的 `web/worker` 文件夹打开 PowerShell。以下命令会登录并部署到你选择的 Cloudflare 账号。请先核对账号和服务名 `feizhu-submit`，防止覆盖同名服务。
+3. 若要在新账号部署，在项目的 `web/worker` 文件夹打开 PowerShell。以下命令会登录并部署到你选择的 Cloudflare 账号。请先核对账号和服务名 `feizhu-submit`，防止覆盖同名服务。
 
 ```powershell
-npx --yes wrangler@4 login --scopes account:read user:read workers_scripts:write
+npx --yes wrangler@4 login --device --scopes account:read user:read workers_scripts:write
 npx --yes wrangler@4 deploy
 npx --yes wrangler@4 secret put TURNSTILE_SECRET
 npx --yes wrangler@4 secret put ISSUE_TOKEN
@@ -40,7 +42,7 @@ npx --yes wrangler@4 secret put ISSUE_TOKEN
 - `endpoint` 填完整的服务地址，末尾加 `/submit`。
 - `sitekey` 填 Turnstile 的公开 **Site Key**。
 
-同时递增 [app.js](../docs/app.js) 里 `guest-submission.js?v=1` 的版本号，以及 [index.html](../docs/index.html) 里 `app.js` 的版本号，然后将网页改动推送至 `feizhu` 的 `main` 分支。没有设置两个公开值时，「直接投稿」按钮保持隐藏。
+同时递增 [app.js](../docs/app.js) 里 `guest-submission.js` 的版本号，以及 [index.html](../docs/index.html) 里 `app.js` 的版本号，然后将网页改动推送至 `feizhu` 的 `main` 分支。两个公开值中缺少任何一项时，「直接投稿」按钮保持隐藏。
 
 打开 [在线投稿](https://infr025t.github.io/feizhu/?view=submit)，确认「直接投稿」为默认选项。首次真实提交会创建公开 Issue，请用获准公开的稿件。收到编号后，到[管理端](https://infr025t.github.io/feizhu/manage/)点「审核 GitHub 投稿」，核对「网页访客代投」、内容和评分。该标记只表示稿件格式，不证明作者身份。不要自动勾选「群管理编写」。
 

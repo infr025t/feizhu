@@ -5,7 +5,7 @@ import { diningService, diningServiceLabels, isRegionalReview } from './dining-s
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
 import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261215-3';
 import { formatGroupSubmission } from './group-submission.js?v=20261215-3';
-import { guestEnabled, setupGuestSubmission } from './guest-submission.js?v=1';
+import { guestEnabled, setupGuestSubmission } from './guest-submission.js?v=2';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
