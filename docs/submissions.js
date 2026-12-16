@@ -44,6 +44,7 @@ export function normalizeSubmission(input) {
   return { kind, restaurant, region: dining ? region : '', category: kind === 'packaged' ? category : '', location, rating, body };
 }
 
+// Retained for the archived mini-program build. The website only submits via the Worker.
 export function prepareSubmission(input) {
   const review = normalizeSubmission(input);
   const lines = [marker, ...Object.entries(fields).map(([key, label]) => `${label}：${key === 'kind' ? submissionKinds[review.kind] : review[key]}`)];
@@ -89,7 +90,7 @@ async function openSubmissions(repository) {
     const url = new URL(`https://api.github.com/repos/${repository}/issues`);
     url.search = new URLSearchParams({ state: 'open', per_page: '100', page: String(page) });
     const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    if (!response.ok) throw new Error('暂时无法读取 GitHub 投稿，请稍后重试。');
+    if (!response.ok) throw new Error('暂时无法读取待审核投稿，请稍后重试。');
     const issues = await response.json();
     submissions.push(...issues.map((issue) => parseSubmission(issue, repository)).filter(Boolean));
     if (issues.length < 100) return submissions;

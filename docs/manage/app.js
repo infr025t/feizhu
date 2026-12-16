@@ -1,11 +1,10 @@
 import { githubSession } from './github.js?v=6';
-import { checkGroupDuplicate, compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=8';
+import { compressPicture, decideSubmission, deleteReview, placeFor, ratingOutOfTen, regionNames, reviewBody, reviewFields, updateRegion, updateReview } from './data.js?v=9';
 import { categoriesPath, decisionsPath, reviewRepository, reviewStoreURL } from '../review-store.js?v=1';
 import { addCategory, categoryOptions } from '../packaged-catalog.js?v=2';
 import { diningService, diningServiceLabels } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
-import { listSubmissions, submissionKinds } from '../submissions.js?v=20261215-3';
-import { parseGroupSubmission } from '../group-submission.js?v=20261215-3';
+import { listSubmissions, submissionKinds } from '../submissions.js?v=20261216-3';
 import { matching, withCategories } from '../review-list.js?v=20261215-1';
 
 const $ = (id) => document.getElementById(id);
@@ -295,15 +294,14 @@ $('review-editor').addEventListener('close', () => {
   resetPhotos();
 });
 
-function openReview(review, { submission, fromGroup = false } = {}) {
-  const incoming = submission || fromGroup;
-  draft = review && !incoming ? { previous: review, id: review.id, createdAt: review.createdAt }
-    : { id: crypto.randomUUID(), createdAt: new Date().toISOString(), submission, fromGroup };
+function openReview(review, { submission } = {}) {
+  draft = review && !submission ? { previous: review, id: review.id, createdAt: review.createdAt }
+    : { id: crypto.randomUUID(), createdAt: new Date().toISOString(), submission };
   reviewForm.reset();
   $('review-error').textContent = '';
-  $('group-review-note').hidden = !fromGroup;
-  $('review-title').textContent = fromGroup ? '审核群投稿' : submission ? '审核投稿' : review ? '编辑评价' : '新增评价';
-  reviewForm.querySelector('[type="submit"]').textContent = incoming ? '通过审核并发布' : '保存并发布';
+  $('submission-note').hidden = !submission;
+  $('review-title').textContent = submission ? '审核投稿' : review ? '编辑评价' : '新增评价';
+  reviewForm.querySelector('[type="submit"]').textContent = submission ? '通过审核并发布' : '保存并发布';
   resetPhotos(review);
   const { elements } = reviewForm;
   options(elements.region, regionNames(state).map((name) => ({ id: name, name })), '请选择地区');
@@ -324,27 +322,6 @@ function openReview(review, { submission, fromGroup = false } = {}) {
   $('review-editor').scrollTop = 0;
 }
 $('new-review').addEventListener('click', () => openReview());
-
-$('open-group-import').addEventListener('click', () => {
-  $('group-error').textContent = '';
-  $('group-import').showModal();
-});
-$('group-import').addEventListener('close', () => $('group-import-form').reset());
-$('group-import-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  if (!session || !state) return;
-  try {
-    const review = parseGroupSubmission($('group-text').value, state.categories);
-    if (review.region && !regionNames(state).includes(review.region)) {
-      throw new Error('该地区尚未收录，请核对地区名称或先新增地区。');
-    }
-    checkGroupDuplicate(state.reviews, review);
-    $('group-import').close();
-    openReview({ ...review, ratingScale: 10 }, { fromGroup: true });
-  } catch (error) {
-    $('group-error').textContent = error.message;
-  }
-});
 
 function renderInbox(message) {
   const pending = submissions.filter(({ key }) => !state.decisions[key]);
@@ -567,7 +544,6 @@ reviewForm.addEventListener('submit', (event) => submit(event, $('review-error')
   const review = reviewFields(reviewForm, paths, draft);
   const message = draft.submission ? `Publish review submission ${draft.submission.repository}#${draft.submission.number}` : draft.previous ? 'Update restaurant review' : 'Add restaurant review';
   return session.publish(message, (current) => {
-    if (draft.fromGroup) checkGroupDuplicate(current.reviews, review);
     const update = updateReview(current, review, draft.previous, selected);
     return draft.submission ? { ...update, decisions: decideSubmission(current, draft.submission, 'approved') } : update;
   });

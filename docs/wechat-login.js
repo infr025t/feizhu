@@ -82,7 +82,7 @@ function installLogin() {
     </form>
     <section hidden>
       <div class="member-number"></div>
-      <p>已通过微信小程序验证。登录仅在当前标签页保留，最长 2 小时。草稿保存在本机，投稿仍需 GitHub 确认。</p>
+      <p>已通过微信小程序验证。登录仅在当前标签页保留，最长 2 小时。投稿无需登录，草稿保存在本机。</p>
       <button type="button" class="login-action">退出登录</button>
     </section>
     <p class="login-message" role="status"></p>`;

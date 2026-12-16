@@ -1,5 +1,5 @@
 import { regionsPath, reviewsPath } from '../review-store.js?v=1';
-import { diningService, isRegionalReview } from '../dining-service.js?v=20261211-1';
+import { isRegionalReview } from '../dining-service.js?v=20261211-1';
 import { reviewImagePaths } from '../review-photos.js?v=20261211-3';
 
 const university = '大学城';
@@ -18,17 +18,6 @@ export function ratingOutOfTen(review) {
 
 export function reviewBody(review) {
   return review.example ? review.body.replace(exampleSuffix, '').trimEnd() : review.body;
-}
-
-// Check the same text against the live repository again before publishing.
-export function checkGroupDuplicate(reviews, incoming) {
-  const clean = (value) => (value || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
-  const kind = incoming.kind ?? diningService(incoming);
-  const found = reviews.some((record) => record.id !== incoming.id &&
-    (diningService(record) ?? 'packaged') === (kind ?? 'packaged') &&
-    ratingOutOfTen(record) === incoming.rating &&
-    ['restaurant', 'region', 'location', 'category', 'body'].every((key) => clean(record[key]) === clean(incoming[key])));
-  if (found) throw new Error('已有相同的评价。请先在评价列表中核对，需要补图时可直接编辑原帖。');
 }
 
 export function reviewFields(form, photoPaths, { id, createdAt, previous, submission }) {

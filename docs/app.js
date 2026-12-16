@@ -3,9 +3,8 @@ import { createWishlist, matching, sortOptions as postSortOptions, wishlistKey, 
 import { regionName } from './geography.js?v=20261210-7';
 import { diningService, diningServiceLabels, isRegionalReview } from './dining-service.js?v=20261211-1';
 import { reviewImagePaths } from './review-photos.js?v=20261211-3';
-import { draftKey, prepareSubmission, submissionDraft, submissionKinds } from './submissions.js?v=20261215-3';
-import { formatGroupSubmission } from './group-submission.js?v=20261215-3';
-import { guestAvailable, setupGuestSubmission } from './guest-submission.js?v=3';
+import { draftKey, submissionDraft, submissionKinds } from './submissions.js?v=20261216-3';
+import { guestAvailable, setupGuestSubmission } from './guest-submission.js?v=4';
 import { categoriesPath, regionsPath, reviewsPath, reviewStoreURL } from './review-store.js?v=1';
 import { categoryOptions } from './packaged-catalog.js?v=2';
 
@@ -14,11 +13,6 @@ const main = document.querySelector('main');
 const params = new URLSearchParams(window.location.search);
 const view = params.get('view');
 const reviewId = params.get('review');
-let embeddedInWeChat = params.get('client') === 'wechat-mini';
-try {
-  if (embeddedInWeChat) sessionStorage.setItem('feizhu-wechat-mini', '1');
-  embeddedInWeChat ||= sessionStorage.getItem('feizhu-wechat-mini') === '1';
-} catch {}
 const manageFilterKey = 'feizhu-group-managed-only';
 let groupManagedOnly = false;
 try { groupManagedOnly = localStorage.getItem(manageFilterKey) === 'yes'; } catch {}
@@ -602,16 +596,16 @@ async function packagedPage() {
 }
 
 async function submissionPage() {
-  const section = subpage(titles.submit, '分享餐厅和食品评价，审核通过后收录到网站。');
+  // Bookmarks to retired submission methods now open the same form.
+  if (params.has('via')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('via');
+    history.replaceState(history.state, '', url);
+  }
+  const section = subpage(titles.submit, '无需登录，直接分享餐厅或食品评价。审核通过后收录到网站。');
   section.classList.add('submission-page');
   const panel = element('div', 'submission-panel');
   panel.innerHTML = `
-    <div class="submission-methods" role="group" aria-label="投稿方式">
-      <button type="button" data-method="guest" hidden>直接投稿</button>
-      <button type="button" data-method="qq">QQ 群投稿</button>
-      <button type="button" data-method="github">GitHub 投稿</button>
-    </div>
-    <p class="method-note" aria-live="polite"></p>
     <form class="submission-form">
       <div class="wide draft-tools">
         <span id="draft-status" role="status">草稿自动保存在本机，提交后可手动清空。</span>
@@ -624,80 +618,25 @@ async function submissionPage() {
       <label class="wide" id="submission-category" hidden>食品栏目<select name="category" disabled></select></label>
       <label class="wide"><span id="submission-location">显示地点</span><input name="location" maxlength="80" required></label>
       <label class="wide">评价正文<textarea name="body" rows="7" maxlength="6000" required placeholder="可以写口味、价格、分量和体验。请避免填写手机号等个人信息。"></textarea></label>
-      <div class="wide guest-check" hidden>
-        <label><input type="checkbox" disabled>我同意原稿在 GitHub 公开，已检查并去除个人信息。</label>
+      <div class="wide guest-check">
+        <label><input type="checkbox" disabled>我已去除个人信息，同意站点账号在审核前将原稿公开到 GitHub。</label>
         <div class="guest-widget"></div>
         <p role="status"></p>
       </div>
-      <p class="wide submission-message" role="status" id="submission-status">正在读取地区和栏目…</p>
-      <div class="wide"><button class="primary-button" type="submit" disabled>生成群投稿</button></div>
-    </form>
-    <div class="submission-copy" hidden>
-      <p class="submission-handoff"></p>
-      <div class="submission-copy-fields" id="submission-link" hidden>
-        <label>GitHub 投稿链接<input type="url" readonly></label>
-        <button type="button" class="primary-button" data-copy="link">复制投稿链接</button>
+      <p class="wide submission-message" role="status" id="submission-status">正在连接投稿服务…</p>
+      <div class="wide">
+        <button class="primary-button" type="submit" disabled>提交评价</button>
+        <button class="primary-button" type="button" id="retry-submission" hidden>重新连接</button>
       </div>
-      <div class="submission-copy-fields" id="submission-draft" hidden>
-        <label>投稿原稿<textarea rows="11" readonly></textarea></label>
-        <button type="button" class="primary-button" data-copy="draft">复制原稿</button>
-      </div>
-      <p class="copy-status" role="status"></p>
-      <a class="text-link" target="_blank" rel="noopener noreferrer" id="github-page">打开 GitHub 投稿页</a>
-      <a class="text-link" target="_blank" rel="noopener noreferrer" id="group-page" href="./?view=group" hidden>查看 QQ 群号和二维码</a>
-    </div>`;
+    </form>`;
   section.append(panel);
   const form = panel.querySelector('form');
   const inputs = form.elements;
   const send = form.querySelector('[type="submit"]');
   const status = panel.querySelector('#submission-status');
-  const copy = panel.querySelector('.submission-copy');
-  const copyStatus = copy.querySelector('.copy-status');
-  const linkCopy = copy.querySelector('#submission-link');
-  const draftCopy = copy.querySelector('#submission-draft');
-  const githubLink = copy.querySelector('#github-page');
-  const groupLink = copy.querySelector('#group-page');
-  const draftButton = draftCopy.querySelector('button');
-  const methodButtons = panel.querySelectorAll('[data-method]');
-  const guestButton = panel.querySelector('[data-method=guest]');
-  let guest;
-  let methodChosen = false;
-  let groupMode, guestMode;
-  let catalog = [];
-  const inMiniProgram = () => embeddedInWeChat || window.__wxjs_environment === 'miniprogram' || /\bminiProgram\b/i.test(navigator.userAgent);
-  function chooseMethod(method) {
-    groupMode = method === 'qq';
-    guestMode = method === 'guest';
-    guest?.activate(guestMode);
-    for (const button of methodButtons) button.setAttribute('aria-pressed', String(button.dataset.method === method));
-    panel.querySelector('.method-note').textContent = {
-      guest: '无需登录。站点账号会代你在 GitHub 上提交文字，审核前原稿就会公开。如需配图，可选 QQ 群投稿。',
-      qq: '无需 GitHub 账号。将生成的文字复制到 QQ 群，配图可以和文字一起发送。',
-      github: '原稿和附件会在 GitHub 公开。请在 GitHub 登录后确认提交。',
-    }[method];
-    send.textContent = { guest: '提交评价', qq: '生成群投稿', github: inMiniProgram() ? '生成投稿链接' : '前往 GitHub 提交' }[method];
-    copy.hidden = true;
-    groupLink.hidden = !groupMode;
-    draftButton.textContent = groupMode ? '复制群投稿' : '复制原稿';
-    if (!send.disabled) status.textContent = '';
-  }
-  for (const button of methodButtons) button.addEventListener('click', () => {
-    methodChosen = true;
-    chooseMethod(button.dataset.method);
-    const url = new URL(location.href);
-    url.searchParams.set('via', button.dataset.method);
-    history.replaceState(history.state, '', url);
-  });
-  const requestedMethod = params.get('via');
-  const explicitMethod = requestedMethod === 'qq' || requestedMethod === 'github';
-  chooseMethod(explicitMethod ? requestedMethod : inMiniProgram() ? 'github' : 'qq');
-  // A slow or unavailable gateway must not hold up the other submission methods.
-  guestAvailable().then(ready => {
-    if (!ready || !panel.isConnected) return;
-    guest = setupGuestSubmission(panel);
-    guestButton.hidden = false;
-    if (!methodChosen && !explicitMethod && !inMiniProgram()) chooseMethod('guest');
-  });
+  const retry = panel.querySelector('#retry-submission');
+  const consent = panel.querySelector('.guest-check input');
+  const guest = setupGuestSubmission(panel);
   inputs.kind.replaceChildren(...Object.entries(submissionKinds).map(([id, name]) => new Option(name, id)));
 
   function selectKind() {
@@ -724,8 +663,6 @@ async function submissionPage() {
   } catch { draftStatus.textContent = '无法读取本机草稿，请保留原稿。'; }
 
   function saveDraft() {
-    methodChosen = true;
-    copy.hidden = true;
     if (!send.disabled) status.textContent = '';
     const values = Object.fromEntries(new FormData(form));
     for (const name of ['region', 'category']) {
@@ -746,7 +683,7 @@ async function submissionPage() {
   clearDraft.addEventListener('click', () => {
     if (!window.confirm('清空本机投稿草稿？已发送的内容不受影响。')) return;
     form.reset();
-    guest?.reset();
+    guest.reset();
     selectKind();
     saveDraft();
     inputs.restaurant.focus();
@@ -754,62 +691,15 @@ async function submissionPage() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (send.disabled) return;
-    methodChosen = true;
-    copyStatus.textContent = '';
     try {
-      const values = Object.fromEntries(new FormData(form));
-      if (guestMode) {
-        await guest.submit(values);
-        return;
-      }
-      if (groupMode) {
-        draftCopy.querySelector('textarea').value = formatGroupSubmission(values, catalog);
-        copy.querySelector('.submission-handoff').textContent = '请核对原稿。网页只生成文字，需要你在 QQ 群里手动发送。';
-        status.textContent = '';
-        githubLink.hidden = linkCopy.hidden = true;
-        draftCopy.hidden = copy.hidden = false;
-        draftButton.focus({ preventScroll: true });
-        copy.scrollIntoView({ block: 'nearest' });
-        return;
-      }
-      const prepared = prepareSubmission(values);
-      const handoff = inMiniProgram();
-      if (prepared.url && !handoff) {
-        location.assign(prepared.url);
-      } else {
-        const link = prepared.url ?? prepared.blankUrl;
-        linkCopy.hidden = !handoff;
-        linkCopy.querySelector('input').value = link;
-        draftCopy.hidden = !!prepared.url;
-        draftCopy.querySelector('textarea').value = prepared.body;
-        githubLink.hidden = handoff;
-        githubLink.href = link;
-        copy.querySelector('.submission-handoff').textContent = handoff
-          ? `请复制链接，在浏览器中打开并登录 GitHub。${prepared.url ? '核对稿件后即可提交。' : '再复制原稿，粘贴到 GitHub 的正文框后提交。'}`
-          : '稿件较长。请先复制原稿，再到 GitHub 粘贴到正文并提交。';
-        copy.hidden = false;
-        (handoff ? linkCopy : draftCopy).querySelector('button').focus();
-      }
+      await guest.submit(Object.fromEntries(new FormData(form)));
     } catch (error) { status.textContent = error.message; }
   });
-  for (const [button, text, label] of [
-    [linkCopy.querySelector('button'), linkCopy.querySelector('input'), '投稿链接'],
-    [draftCopy.querySelector('button'), draftCopy.querySelector('textarea'), '原稿'],
-  ]) {
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(text.value);
-        copyStatus.textContent = groupMode ? '已复制，请到 QQ 群粘贴并发送。' : `${label}已复制。`;
-      } catch {
-        text.focus();
-        text.select();
-        copyStatus.textContent = `请手动复制选中的${label}。`;
-      }
-    });
-  }
-  try {
+
+  let catalogReady = false;
+  async function loadCatalog() {
+    if (catalogReady) return;
     const [{ regions }, categories] = await Promise.all([getRegionCatalog(), getJson(reviewStoreURL(categoriesPath))]);
-    catalog = categories;
     inputs.region.replaceChildren(new Option('请选择地区', ''), ...[UNIVERSITY, ...regions].map((name) => new Option(name, name)));
     inputs.category.replaceChildren(new Option('请选择食品栏目', ''), ...categoryOptions(categories).map(({ id, name }) => new Option(name, id)));
     if (draft) {
@@ -819,9 +709,29 @@ async function submissionPage() {
         draftStatus.textContent = '已恢复草稿，请重新选择已变更的地区或栏目。';
       }
     }
-    send.disabled = false;
-    status.textContent = '';
-  } catch { status.textContent = '读取地区或栏目失败，请刷新后重试。'; }
+    catalogReady = true;
+  }
+
+  async function connect() {
+    retry.hidden = true;
+    send.hidden = false;
+    status.textContent = '正在连接投稿服务…';
+    try {
+      const [ready] = await Promise.all([guestAvailable(), loadCatalog()]);
+      if (ready) {
+        consent.disabled = send.disabled = false;
+        status.textContent = '';
+        return;
+      }
+      status.textContent = '暂时连不上投稿服务。可以继续编辑，稍后重新连接。';
+    } catch {
+      status.textContent = '地区或食品栏目加载失败，请重新连接。已填内容会保留。';
+    }
+    send.hidden = true;
+    retry.hidden = false;
+  }
+  retry.addEventListener('click', connect);
+  await connect();
 }
 
 function detailTools(back, review) {
@@ -924,8 +834,8 @@ async function group() {
       row.append(element('span', '', `QQ 群号 ${number}`), copyControl(String(number), '群号'));
       header.append(row);
     }
-    const submit = element('a', 'text-link', '写一篇群投稿');
-    submit.href = './?view=submit&via=qq';
+    const submit = element('a', 'text-link', '写一篇评价');
+    submit.href = './?view=submit';
     card.replaceChildren(header, frame, element('p', 'group-hint', '用 QQ 扫码或搜群号加入。点二维码看原图。'), submit);
   } catch {
     notice(card, '暂时无法加载二维码，请刷新页面重试。');

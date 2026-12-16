@@ -1,4 +1,4 @@
-import { normalizeSubmission } from './submissions.js?v=20261215-3';
+import { normalizeSubmission } from './submissions.js?v=20261216-3';
 import { reviewRepository } from './review-store.js?v=1';
 
 // Only the public Worker URL and Turnstile site key belong here. See worker/README.md.
@@ -37,14 +37,14 @@ function loadWidget() {
   return loading;
 }
 
-const unavailable = '验证未能加载，请重新勾选或切换到 QQ 群投稿。';
+const unavailable = '人机验证加载失败，请检查网络后重新勾选。';
 const uncertain = '未能确认提交结果。请先在公开投稿列表里核对，避免重复提交。';
 const messages = {
   400: '请核对投稿内容并确认公开后再提交。',
   403: '验证已失效，请重新验证后提交。',
   413: '稿件过长，请缩短后再提交。',
   429: '当前网络投稿过于频繁，请等待一分钟再试。',
-  503: '直接投稿暂不可用，可切换到 QQ 群投稿，已填内容会保留。',
+  503: '投稿服务暂时不可用，请稍后再试。已填内容会保留。',
 };
 
 export function setupGuestSubmission(panel) {
@@ -94,7 +94,7 @@ export function setupGuestSubmission(panel) {
   }
 
   async function submit(values) {
-    if (pending || box.hidden || !guestEnabled) return;
+    if (pending || send.disabled || !guestEnabled) return;
     const fingerprint = JSON.stringify(normalizeSubmission(values));
     if (lastReceipt?.fingerprint === fingerprint) return receipt(lastReceipt.number);
     if (!consent.checked || !challenge) {
@@ -130,11 +130,5 @@ export function setupGuestSubmission(panel) {
     }
   }
 
-  return {
-    activate(active) {
-      box.hidden = consent.disabled = !active;
-      if (!active) reset();
-    },
-    reset, submit,
-  };
+  return { reset, submit };
 }

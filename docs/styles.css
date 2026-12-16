@@ -186,36 +186,22 @@ p, h1, h2 { margin: 0; }
 .submission-page .page-heading, .group-page .page-heading { margin-bottom: 1.35rem; }
 .subpage:is(.submission-page,.group-page,.review-page) { padding-block: clamp(1.7rem, 4vw, 3.5rem); }
 .submission-panel { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.submission-methods { display: flex; gap: .25rem; padding: .3rem; border-radius: 1.65rem; background: var(--soft); }
-.submission-methods button { flex: 1; font-weight: 750; font-size: clamp(.84rem, 3.6vw, 1rem); min-height: 2.65rem; padding-inline: .4rem; color: var(--muted); border: none; border-radius: inherit; background: transparent; cursor: pointer; }
-.submission-methods button[aria-pressed=true] { background: var(--card); color: var(--accent-deep); box-shadow: 0 2px 6px #30251020; }
-.submission-methods:has([data-method=guest]:not([hidden])) button { padding-inline: .12rem; flex: 1 0 auto; font-size: clamp(.75rem, 3.5vw, .96rem); }
 .submission-panel .guest-check label { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; line-height: 1.55; cursor: pointer; }
 .submission-panel .guest-check input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex: none; accent-color: var(--accent-deep); }
 .guest-widget:not(:empty) { margin-top: .75rem; }
 .guest-check p:not(:empty) { margin-top: .55rem; color: var(--muted); font-size: .9rem; }
-.method-note, .submission-handoff { font-size: .93rem; line-height: 1.65; color: var(--muted); }
-.method-note { padding: .8rem 0 1rem; margin-bottom: .85rem; border-bottom: 1px solid var(--line); }
 .submission-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; }
 .submission-panel [hidden] { display: none; }
 .submission-form .wide { grid-column: 1 / -1; }
 .submission-panel label { display: grid; gap: .35rem; font-weight: 700; }
 .submission-panel :is(input, textarea) { width: 100%; min-width: 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--card); color: var(--ink); font: inherit; }
 .submission-panel textarea { resize: vertical; }
-.submission-panel textarea[readonly] { background: var(--paper); line-height: 1.55; max-height: 42svh; }
 .submission-panel label :is(input,textarea,select) { font-weight: 450; }
-.submission-form [type=submit] { width: 100%; }
-.submission-panel .primary-button { margin-top: .3rem; }
+.submission-form .primary-button { width: 100%; margin-top: .3rem; }
 .submission-message { color: var(--accent-deep); }
 .submission-message:empty { display: none; }
 .draft-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--muted); font-size: .87rem; }
 .draft-tools button { flex: none; background: transparent; color: var(--accent-deep); border: 0; font-weight: 700; min-height: 2.5rem; cursor: pointer; }
-.submission-copy { display: grid; grid-template-columns: minmax(0,1fr); gap: .85rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); scroll-margin-block: 7rem 1rem; }
-.submission-copy-fields { display: grid; gap: .5rem; }
-.submission-copy .primary-button { justify-self: start; }
-.copy-status { font-size: .92rem; color: var(--green); }
-.copy-status:empty { display: none; }
-.submission-copy:has(#group-page:not([hidden])) .copy-status { min-height: 1.4em; display: block; }
 
 .subpage { padding-block: clamp(3rem, 7vw, 5.5rem); width: min(var(--page-width), 60rem); }
 .page-heading { margin-bottom: 2rem; }

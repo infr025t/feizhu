@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import gateway from '../worker/index.js';
 import { guestAvailable } from '../docs/guest-submission.js';
-import { parseSubmission, prepareGuestIssue } from '../docs/submissions.js';
+import { listSubmissions, parseSubmission, prepareGuestIssue, submissionDraft } from '../docs/submissions.js';
+import { decideSubmission } from '../docs/manage/data.js';
 
 const review = {
   kind: 'both', restaurant: '柠檬茶', rating: '9.2', region: '大学城', location: '黎安',
@@ -38,7 +39,7 @@ test('投稿状态只返回是否配置齐全，不请求上游或消耗投稿�
   assert.equal(limit.mock.callCount(), 0);
 });
 
-test('网页仅在服务明确就绪时显示直接投稿，遇到断网或异常响应时回退', async t => {
+test('只有投稿服务明确就绪才能提交，断网或服务异常时等待重试', async t => {
   const network = t.mock.method(globalThis, 'fetch', async () => Response.json({ ready: true }));
   assert.equal(await guestAvailable(), true);
   const [url, options] = network.mock.calls[0].arguments;
@@ -55,6 +56,50 @@ test('网页仅在服务明确就绪时显示直接投稿，遇到断网或异�
     network.mock.mockImplementation(reply);
     assert.equal(await guestAvailable(), false);
   }
+});
+
+test('旧草稿可直接投稿，不沿用旧渠道或公开授权', () => {
+  for (const via of ['github', 'qq']) {
+    const draft = submissionDraft({ ...review, via, publicConsent: true, challenge: 'expired', groupManaged: true });
+    assert.deepEqual(draft, { ...review, category: '' });
+    const issue = prepareGuestIssue(draft);
+    const posted = parseSubmission({ ...issue, number: 10 });
+    assert.ok(posted.guest);
+    assert.equal(posted.review.body, review.body);
+    assert.equal(posted.review.rating, 9.2);
+  }
+});
+
+test('直接投稿保留零分、食品子栏目和最长正文，拒绝超长或缺少必填字段的评价', () => {
+  const input = { ...review, kind: 'packaged', category: 'tea', rating: '0', body: '茶'.repeat(6000) };
+  const parsed = parseSubmission({ ...prepareGuestIssue(input), number: 11 });
+  assert.equal(parsed.review.body, input.body);
+  assert.equal(parsed.review.rating, 0);
+  assert.equal(parsed.review.category, 'tea');
+  assert.throws(() => prepareGuestIssue({ ...input, category: '' }));
+  assert.throws(() => prepareGuestIssue({ ...input, body: input.body + '叶' }));
+  assert.throws(() => prepareGuestIssue({ ...review, region: '' }));
+});
+
+test('同一审核列表能分别处理旧稿和新稿，同编号不相互覆盖', async t => {
+  const current = { number: 12, ...prepareGuestIssue(review) };
+  const legacy = { number: 12, title: '[食评投稿] 旧稿', body: [
+    '<!-- feizhu-review:v1 -->', '类型：仅堂食', '名称：旧稿', '地区：大学城',
+    '说明地点：黎安', '评分：8', '', '---', '', '旧评价',
+  ].join('\n') };
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.pathname.endsWith('/issues'), true);
+    return Response.json([url.pathname.includes('feizhu_reviews') ? current : legacy]);
+  });
+  const { entries, warning } = await listSubmissions();
+  assert.equal(warning, '');
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].guest, true);
+  assert.equal(entries[1].guest, false);
+  assert.equal(entries[1].review.body, '旧评价');
+  const decisions = decideSubmission({ decisions: {} }, entries[0], 'approved');
+  assert.deepEqual(decideSubmission({ decisions }, entries[1], 'rejected'), { 'reviews:12': 'approved', '12': 'rejected' });
+  assert.throws(() => decideSubmission({ decisions }, entries[0], 'approved'), /已处理/);
 });
 
 test('网页访客投稿可还原每种评价，保留原文，不授予管理员标签和配图权限', () => {
